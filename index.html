@@ -1,0 +1,1838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inferno</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+<style>
+/* ════════════════════════════════════════
+   RESET & BASE
+═══════════════════════════════════════ */
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{
+  width:100%;height:100%;overflow:hidden;
+  font-family:'IM Fell English',serif;
+  background:#000;cursor:pointer;
+  user-select:none;-webkit-user-select:none
+}
+#app{position:fixed;inset:0;overflow:hidden}
+
+/* ════════════════════════════════════════
+   SCREEN MANAGEMENT — only one visible
+═══════════════════════════════════════ */
+.screen{
+  position:absolute;inset:0;
+  width:100%;height:100%;
+  display:none !important;
+  overflow:hidden
+}
+.screen.active{
+  display:flex !important;
+  align-items:center;justify-content:center
+}
+svg.bg{position:absolute;inset:0;width:100%;height:100%}
+
+/* ════════════════════════════════════════
+   TRANSITION OVERLAY
+═══════════════════════════════════════ */
+#overlay{
+  position:fixed;inset:0;z-index:2000;
+  pointer-events:none;opacity:0;background:#000
+}
+
+/* ════════════════════════════════════════
+   QUOTE OVERLAY — floating parchment text
+═══════════════════════════════════════ */
+#qoverlay{
+  position:fixed;inset:0;z-index:1500;
+  display:flex;align-items:center;justify-content:center;
+  pointer-events:none;opacity:0;
+  transition:opacity 1s ease;
+  background:radial-gradient(ellipse at 50% 50%,rgba(8,4,0,.55) 0%,rgba(0,0,0,.75) 100%)
+}
+#qoverlay.show{opacity:1}
+.qbox{
+  max-width:min(620px,82vw);text-align:center;
+  padding:2.4rem 3rem;
+  border:1px solid rgba(195,150,55,.28);
+  background:rgba(18,10,2,.65);
+  box-shadow:0 0 80px rgba(0,0,0,.6),
+    inset 0 0 50px rgba(40,22,5,.35),
+    0 0 120px rgba(180,110,30,.08)
+}
+.qbox::before,.qbox::after{
+  content:'✦';display:block;
+  color:rgba(195,150,55,.4);
+  font-size:.9rem;letter-spacing:.5em;
+  margin:0 0 1rem
+}
+.qbox::after{margin:1.2rem 0 0}
+.qtext{
+  font-size:clamp(1.05rem,2.3vw,1.5rem);
+  color:rgba(248,228,172,.94);
+  font-style:italic;line-height:1.85;
+  letter-spacing:.02em
+}
+.qsrc{
+  margin-top:1.2rem;
+  font-size:clamp(.78rem,1.4vw,.92rem);
+  color:rgba(195,150,55,.55);
+  letter-spacing:.32em;text-transform:uppercase;
+  font-style:italic
+}
+
+/* ════════════════════════════════════════
+   CIRCLE NAME LABEL — only persistent UI
+═══════════════════════════════════════ */
+#clabel{
+  position:fixed;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  z-index:1200;text-align:center;
+  pointer-events:none;opacity:0;
+  transition:opacity .9s ease
+}
+#clabel.show{opacity:1}
+#clabel .cn{
+  font-size:clamp(.82rem,1.6vw,.98rem);
+  color:rgba(255,218,130,.55);font-style:italic;
+  letter-spacing:.45em;text-transform:uppercase
+}
+#clabel .ct{
+  font-size:clamp(2rem,5.5vw,3.8rem);
+  color:rgba(255,240,200,.95);
+  text-shadow:0 0 50px rgba(255,160,35,.6),
+    0 0 120px rgba(200,85,8,.3),
+    0 3px 10px rgba(0,0,0,.95);
+  letter-spacing:.14em;margin-top:.3em;line-height:1.1
+}
+
+/* ════════════════════════════════════════
+   VIRGIL — present in every circle
+═══════════════════════════════════════ */
+#virgil{
+  position:fixed;bottom:14%;left:36%;
+  width:74px;z-index:600;
+  pointer-events:none;display:none;
+  filter:drop-shadow(0 4px 14px rgba(0,0,0,.75));
+  transform-origin:50% 88%
+}
+#virgil.show{display:block}
+
+/* Arm pose visibility */
+#virgil .va{display:none}
+#virgil[data-arm="beckon"] .va-beckon{display:block}
+#virgil[data-arm="down"] .va-down{display:block}
+#virgil[data-arm="warn"] .va-warn{display:block}
+#virgil[data-arm="solemn"] .va-solemn{display:block}
+
+/* Behavior animations */
+#virgil.v-walk{animation:vWalk 4s ease-in-out infinite}
+@keyframes vWalk{
+  0%,100%{transform:translateX(0) rotate(0)}
+  28%{transform:translateX(-5px) rotate(-.6deg)}
+  72%{transform:translateX(5px) rotate(.6deg)}
+}
+#virgil.v-still{animation:vStill 6.5s ease-in-out infinite}
+@keyframes vStill{
+  0%,100%{transform:translateX(0) rotate(0)}
+  50%{transform:translateX(-2px) rotate(-.25deg)}
+}
+#virgil.v-nod{animation:vNod 2.6s ease-in-out infinite}
+@keyframes vNod{
+  0%,100%{transform:translateX(0) rotate(0) translateY(0)}
+  35%{transform:translateX(-2px) rotate(-.4deg) translateY(3px)}
+  65%{transform:translateX(2px) rotate(.3deg) translateY(-1px)}
+}
+#virgil.v-fast{animation:vFast 2.2s ease-in-out infinite}
+@keyframes vFast{
+  0%,100%{transform:translateX(0) rotate(0)}
+  25%{transform:translateX(-7px) rotate(-1deg)}
+  75%{transform:translateX(7px) rotate(1deg)}
+}
+#virgil.v-warn{animation:vWarn 4.5s ease-in-out infinite}
+@keyframes vWarn{
+  0%,100%{transform:translateX(0) rotate(0) translateY(0)}
+  40%{transform:translateX(-3px) rotate(-1deg) translateY(-3px)}
+  80%{transform:translateX(2px) rotate(.5deg) translateY(1px)}
+}
+#virgil.v-solemn{animation:vSolemn 5.5s ease-in-out infinite}
+@keyframes vSolemn{
+  0%,100%{transform:translateX(0) rotate(0)}
+  50%{transform:translateX(-3px) rotate(-.4deg)}
+}
+
+/* ════════════════════════════════════════
+   DANTE FIGURES — Circle 2 + Circle 9
+═══════════════════════════════════════ */
+/* Circle 2 — Dante faints */
+#dante-faint{
+  position:fixed;bottom:0;left:50%;
+  margin-left:-55px;
+  width:110px;z-index:580;
+  pointer-events:none;display:none;
+  transform-origin:50% 100%;
+  opacity:0;
+  filter:drop-shadow(0 4px 14px rgba(0,0,0,.75))
+}
+#dante-faint.active{
+  display:block;
+  animation:dFaint 8s cubic-bezier(.4,0,.3,1) forwards
+}
+@keyframes dFaint{
+  0%{opacity:0;transform:rotate(0)}
+  10%{opacity:1;transform:rotate(0)}
+  38%{opacity:1;transform:rotate(0)}
+  56%{opacity:1;transform:rotate(-18deg)}
+  74%{opacity:1;transform:rotate(-55deg)}
+  90%{opacity:1;transform:rotate(-82deg)}
+  100%{opacity:1;transform:rotate(-90deg)}
+}
+/* Circle 9 — Dante looks up */
+#dante-lookup{
+  position:fixed;bottom:6%;left:46%;
+  width:62px;z-index:580;
+  pointer-events:none;display:none;opacity:0;
+  filter:drop-shadow(0 3px 10px rgba(0,0,0,.7))
+}
+#dante-lookup.active{
+  display:block;
+  animation:dLookup 3s ease-in 3s forwards
+}
+@keyframes dLookup{
+  0%{opacity:0;transform:translateY(8px)}
+  100%{opacity:1;transform:translateY(0)}
+}
+
+/* ════════════════════════════════════════
+   TITLE SCREEN
+═══════════════════════════════════════ */
+#st{background:radial-gradient(ellipse at 50% 38%,#1f0e01 0%,#0c0400 55%,#000 100%)}
+.tc{
+  position:relative;z-index:10;
+  display:flex;flex-direction:column;
+  align-items:center;gap:1.1rem;
+  padding:2rem;text-align:center
+}
+.t-orn{
+  font-size:1.5rem;color:rgba(195,122,25,.45);
+  letter-spacing:.65em;
+  animation:gp1 3.5s ease-in-out infinite
+}
+@keyframes gp1{0%,100%{opacity:.45}50%{opacity:.95}}
+.t-title{
+  font-size:clamp(4.5rem,12vw,9rem);
+  color:#c87010;font-style:italic;
+  letter-spacing:.22em;line-height:.95;
+  text-shadow:0 0 28px rgba(255,132,22,.45),
+    0 0 75px rgba(188,68,4,.3),
+    0 5px 12px rgba(0,0,0,.92);
+  animation:tFlk 5s ease-in-out infinite
+}
+@keyframes tFlk{
+  0%,100%{text-shadow:0 0 28px rgba(255,132,22,.45),0 0 75px rgba(188,68,4,.3),0 5px 12px rgba(0,0,0,.92)}
+  50%{text-shadow:0 0 50px rgba(255,155,42,.78),0 0 110px rgba(212,88,14,.52),0 5px 12px rgba(0,0,0,.92)}
+}
+.t-sub{
+  font-size:clamp(.9rem,1.9vw,1.15rem);
+  color:rgba(192,148,58,.62);font-style:italic;
+  letter-spacing:.22em;max-width:480px;line-height:1.9
+}
+.t-auth{
+  font-size:clamp(.7rem,1.3vw,.88rem);
+  color:rgba(162,122,45,.4);
+  letter-spacing:.5em;text-transform:uppercase
+}
+.enter-btn{
+  margin-top:1.2rem;padding:.7rem 2.6rem;
+  background:transparent;
+  border:1px solid rgba(192,122,25,.38);
+  color:rgba(225,168,55,.85);
+  font-family:'IM Fell English',serif;
+  font-size:clamp(.85rem,1.7vw,1rem);
+  letter-spacing:.32em;cursor:pointer;
+  font-style:italic;text-transform:uppercase;
+  transition:all .45s;outline:none
+}
+.enter-btn:hover{
+  border-color:rgba(255,168,42,.78);
+  color:rgba(255,210,100,.97);
+  text-shadow:0 0 18px rgba(255,152,32,.5);
+  box-shadow:0 0 32px rgba(192,118,22,.14),
+    inset 0 0 18px rgba(192,118,22,.07)
+}
+
+/* ════════════════════════════════════════
+   EXIT SCREEN
+═══════════════════════════════════════ */
+#se{background:radial-gradient(ellipse at 50% 12%,#0b1a30 0%,#040c1a 55%,#010308 100%)}
+.exc{
+  position:relative;z-index:10;
+  text-align:center;padding:2rem;max-width:680px
+}
+.ext{
+  font-size:clamp(1.4rem,3.6vw,2.4rem);
+  color:rgba(238,228,200,.92);
+  font-style:italic;letter-spacing:.04em;
+  line-height:1.5;
+  text-shadow:0 0 35px rgba(220,200,160,.25);
+  margin-bottom:1.5rem;
+  animation:exFade 2.2s ease-in both
+}
+.exq{
+  font-size:clamp(.78rem,1.45vw,.95rem);
+  color:rgba(195,170,120,.55);
+  letter-spacing:.3em;font-style:italic;
+  text-transform:uppercase;
+  animation:exFade 2.2s ease-in .8s both
+}
+.exp{
+  margin-top:2.4rem;
+  font-size:clamp(.9rem,1.85vw,1.12rem);
+  color:rgba(180,200,232,.55);font-style:italic;
+  line-height:2;letter-spacing:.04em;
+  animation:exFade 2.2s ease-in 1.6s both
+}
+.exr{
+  margin-top:2.5rem;padding:.6rem 2rem;
+  background:transparent;
+  border:1px solid rgba(180,200,235,.25);
+  color:rgba(195,215,245,.5);
+  font-family:'IM Fell English',serif;
+  font-size:clamp(.8rem,1.45vw,.92rem);
+  letter-spacing:.3em;cursor:pointer;
+  font-style:italic;text-transform:uppercase;
+  transition:all .4s;outline:none;
+  animation:exFade 2.2s ease-in 2.4s both
+}
+.exr:hover{
+  border-color:rgba(200,220,255,.5);
+  color:rgba(220,235,255,.82)
+}
+@keyframes exFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* ════════════════════════════════════════
+   CIRCLE BACKGROUNDS
+═══════════════════════════════════════ */
+#sc0{background:linear-gradient(175deg,#eed870 0%,#c9a03c 18%,#9a7418 50%,#6a4c14 78%,#3a2808 100%)}
+#sc1{background:linear-gradient(175deg,#0d0120 0%,#2a1248 28%,#1c0930 65%,#0a0218 100%)}
+#sc2{background:linear-gradient(180deg,#2a2a2a 0%,#181818 48%,#0e0e0a 100%)}
+#sc3{background:linear-gradient(175deg,#301e06 0%,#221505 42%,#140d00 100%)}
+#sc4{background:linear-gradient(180deg,#071408 0%,#091a09 32%,#040f04 72%,#020602 100%)}
+#sc5{background:linear-gradient(175deg,#090201 0%,#1c0700 42%,#060100 100%)}
+#sc6{background:linear-gradient(180deg,#180000 0%,#250101 32%,#120000 76%,#060000 100%)}
+#sc7{background:radial-gradient(ellipse at 50% 28%,#1c0900 0%,#0d0300 58%,#000 100%)}
+#sc8{background:linear-gradient(180deg,#06101e 0%,#030a14 52%,#010408 100%)}
+
+/* ════════════════════════════════════════
+   ATMOSPHERIC ANIMATIONS
+═══════════════════════════════════════ */
+@keyframes rain{0%{transform:translateY(-100px)}100%{transform:translateY(108vh)}}
+@keyframes sweep{
+  0%{transform:translateX(-150px) translateY(15px);opacity:0}
+  8%{opacity:.88}92%{opacity:.75}
+  100%{transform:translateX(112vw) translateY(-30px);opacity:0}
+}
+@keyframes bub{
+  0%{opacity:0;transform:translateY(0) scale(.2)}
+  40%{opacity:.85}
+  100%{opacity:0;transform:translateY(-65px) scale(1.15)}
+}
+@keyframes fflk{
+  0%,100%{transform:scaleY(1) scaleX(1)}
+  30%{transform:scaleY(1.15) scaleX(.93)}
+  70%{transform:scaleY(.92) scaleX(1.07)}
+}
+@keyframes gpulse{
+  0%,100%{opacity:.6;filter:brightness(1)}
+  50%{opacity:1;filter:brightness(1.6)}
+}
+@keyframes frain{
+  0%{transform:translate(0,-50px)}
+  100%{transform:translate(-30vw,108vh)}
+}
+@keyframes embr{
+  0%{opacity:.9;transform:translateY(0) scale(1)}
+  100%{opacity:0;transform:translateY(-95px) scale(.18) translateX(12px)}
+}
+@keyframes bpL{0%{transform:translateX(0)}47%,53%{transform:translateX(-11vw)}100%{transform:translateX(0)}}
+@keyframes bpR{0%{transform:translateX(0)}47%,53%{transform:translateX(11vw)}100%{transform:translateX(0)}}
+@keyframes fight{0%,100%{transform:rotate(0)}22%{transform:rotate(-18deg)}62%{transform:rotate(12deg)}}
+@keyframes djab{0%,100%{transform:translateY(0) rotate(0)}38%{transform:translateY(-14px) rotate(-13deg)}68%{transform:translateY(-14px) rotate(13deg)}}
+@keyframes ish{0%,100%{opacity:.18}50%{opacity:.5}}
+@keyframes swig{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(18deg)}}
+@keyframes chd{0%,100%{transform:translateY(0)}33%{transform:translateY(-11px)}67%{transform:translateY(-5px)}}
+@keyframes tglow{0%,100%{fill:rgba(255,108,18,.55)}50%{fill:rgba(255,150,50,.95)}}
+@keyframes wlines{0%,100%{opacity:.55;transform:translateX(0)}50%{opacity:.18;transform:translateX(-30px)}}
+@keyframes bloodFlow{0%{transform:translateX(0)}100%{transform:translateX(-80px)}}
+@keyframes starTwk{0%,100%{opacity:.4;transform:scale(1)}50%{opacity:1;transform:scale(1.3)}}
+@keyframes crackGlow{0%,100%{opacity:.5}50%{opacity:1}}
+@keyframes minosTail{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(10deg)}}
+@keyframes wheelTurn{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes shockwave{0%,90%{opacity:0;transform:scale(.6)}45%{opacity:.7;transform:scale(1.4)}100%{opacity:0;transform:scale(1.6)}}
+@keyframes blackSnow{0%{transform:translateY(-50px) translateX(0)}100%{transform:translateY(108vh) translateX(-30px)}}
+@keyframes boatGlide{0%{transform:translateX(0)}50%{transform:translateX(180px) translateY(-3px)}100%{transform:translateX(0)}}
+@keyframes argHand{0%,55%,100%{transform:translateY(8px) rotate(5deg);opacity:.7}25%{transform:translateY(-6px) rotate(-8deg);opacity:1}}
+@keyframes beamFlicker{0%,100%{opacity:.55}50%{opacity:.92}}
+@keyframes stenchRise{0%{opacity:0;transform:translateY(0) scaleX(1)}40%{opacity:.6}100%{opacity:0;transform:translateY(-180px) scaleX(1.4)}}
+@keyframes flameTongue{0%,100%{transform:scaleY(1) translateY(0)}50%{transform:scaleY(1.18) translateY(-4px)}}
+@keyframes ripple{0%{opacity:.55;transform:scale(.8)}100%{opacity:0;transform:scale(1.6)}}
+@keyframes ugBob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-2px) rotate(3deg)}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ═════════════════════════════════════════════
+     TITLE SCREEN
+═════════════════════════════════════════════ -->
+<div id="st" class="screen active">
+  <svg class="bg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="tg1" cx="50%" cy="60%" r="60%">
+        <stop offset="0%" stop-color="#2a0e00"/>
+        <stop offset="100%" stop-color="#000"/>
+      </radialGradient>
+      <filter id="tblur"><feGaussianBlur stdDeviation="8"/></filter>
+    </defs>
+    <rect width="1440" height="900" fill="url(#tg1)"/>
+    <!-- floating embers -->
+    <g opacity=".7">
+      <circle cx="200" cy="700" r="2.5" fill="#ff8c20" style="animation:embr 4.2s ease-out infinite"/>
+      <circle cx="380" cy="750" r="2" fill="#ff7010" style="animation:embr 5.8s ease-out 1s infinite"/>
+      <circle cx="560" cy="680" r="3" fill="#ffa030" style="animation:embr 3.9s ease-out .3s infinite"/>
+      <circle cx="720" cy="720" r="2" fill="#ff9020" style="animation:embr 6.1s ease-out 1.8s infinite"/>
+      <circle cx="900" cy="760" r="2.5" fill="#ff8020" style="animation:embr 4.7s ease-out .7s infinite"/>
+      <circle cx="1100" cy="710" r="2" fill="#ffb030" style="animation:embr 5.2s ease-out 2.1s infinite"/>
+      <circle cx="1280" cy="740" r="3" fill="#ff8818" style="animation:embr 3.6s ease-out 1.3s infinite"/>
+      <circle cx="650" cy="800" r="1.8" fill="#ffa020" style="animation:embr 7s ease-out .5s infinite"/>
+      <circle cx="830" cy="690" r="2.2" fill="#ff9a28" style="animation:embr 4.4s ease-out 2.8s infinite"/>
+    </g>
+    <!-- gate arch -->
+    <g transform="translate(520,100)">
+      <path d="M0 700 L0 320 Q200 80 400 320 L400 700Z" fill="#1a0a00" stroke="#3a1c05" stroke-width="3"/>
+      <path d="M20 700 L20 335 Q200 115 380 335 L380 700Z" fill="#0d0500"/>
+      <path d="M180 100 L220 100 L240 135 L200 130 L160 135Z" fill="#2a1205" stroke="#4a2010" stroke-width="1.5"/>
+      <text x="200" y="185" text-anchor="middle" font-family="IM Fell English, serif" font-size="11" fill="rgba(180,110,30,.6)" font-style="italic" letter-spacing="2">THROUGH ME THE WAY INTO THE CITY OF WOE</text>
+      <text x="200" y="202" text-anchor="middle" font-family="IM Fell English, serif" font-size="11" fill="rgba(180,110,30,.55)" font-style="italic" letter-spacing="2">ABANDON ALL HOPE, YE WHO ENTER HERE</text>
+      <path d="M30 340 Q200 130 370 340" stroke="#3a1c08" stroke-width="2.5" fill="none"/>
+      <path d="M55 365 Q200 170 345 365" stroke="#2a1405" stroke-width="1.5" fill="none"/>
+      <ellipse cx="200" cy="550" rx="140" ry="200" fill="rgba(180,60,5,.12)" filter="url(#tblur)"/>
+    </g>
+    <!-- flames at base -->
+    <g style="transform-origin:720px 900px;animation:fflk 2.8s ease-in-out infinite">
+      <path d="M300 900 Q350 830 380 860 Q420 790 450 840 Q490 770 520 830 Q550 780 580 820 Q610 770 640 810 Q670 760 700 800 Q730 760 760 810 Q790 775 820 820 Q850 780 880 830 Q910 790 940 840 Q970 800 1000 850 Q1040 800 1080 860 Q1120 820 1140 900Z" fill="#8a2500" opacity=".9"/>
+      <path d="M320 900 Q370 845 410 875 Q460 800 500 855 Q540 810 580 850 Q615 800 650 840 Q685 800 720 835 Q755 805 790 845 Q825 805 860 855 Q895 815 935 875 Q975 825 1020 900Z" fill="#c03a00" opacity=".85" style="animation:fflk 2.1s ease-in-out .5s infinite"/>
+      <path d="M350 900 Q400 855 450 880 Q510 815 555 862 Q595 830 630 860 Q665 820 710 852 Q755 820 800 858 Q838 828 878 878 Q920 840 970 900Z" fill="#e05a00" opacity=".75" style="animation:fflk 1.8s ease-in-out .2s infinite"/>
+    </g>
+    <ellipse cx="720" cy="870" rx="280" ry="60" fill="rgba(200,80,5,.3)" filter="url(#tblur)"/>
+  </svg>
+  <div class="tc">
+    <div class="t-orn">✦ ✦ ✦</div>
+    <div class="t-title">Inferno</div>
+    <div class="t-sub">A journey through the nine circles</div>
+    <div class="t-auth">After Dante Alighieri</div>
+    <button class="enter-btn" onclick="startJourney()">Enter the Gate</button>
+  </div>
+</div>
+
+<!-- ═════════════════════════════════════════════
+     CIRCLE I — LIMBO
+═════════════════════════════════════════════ -->
+<div id="sc0" class="screen">
+<svg class="bg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="lsky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f5d870"/><stop offset="40%" stop-color="#d4a83c"/>
+      <stop offset="75%" stop-color="#9a7018"/><stop offset="100%" stop-color="#5a3c0c"/>
+    </linearGradient>
+    <radialGradient id="cglw" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="rgba(255,230,120,.5)"/>
+      <stop offset="100%" stop-color="rgba(255,180,40,0)"/>
+    </radialGradient>
+    <filter id="lblur"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <rect width="1440" height="900" fill="url(#lsky)"/>
+  <ellipse cx="720" cy="300" rx="700" ry="250" fill="rgba(255,230,140,.12)" filter="url(#lblur)"/>
+  <!-- light rays from castle -->
+  <g opacity=".18" filter="url(#lblur)">
+    <polygon points="650,150 590,600 710,600" fill="#ffe080"/>
+    <polygon points="720,140 680,580 760,580" fill="#ffe080"/>
+    <polygon points="790,155 740,590 850,590" fill="#ffe080"/>
+  </g>
+  <!-- distant hills -->
+  <path d="M0 620 Q120 570 280 590 Q440 540 600 570 Q760 545 920 565 Q1080 540 1240 560 Q1340 550 1440 545 L1440 900 L0 900Z" fill="#7a5518"/>
+  <path d="M0 660 Q200 625 400 640 Q600 610 800 635 Q1000 615 1200 630 Q1340 620 1440 615 L1440 900 L0 900Z" fill="#6a4812"/>
+  <!-- Seven concentric walls around the castle (Wisdom's seven walls) -->
+  <g fill="none" opacity=".55">
+    <rect x="500" y="455" width="440" height="200" stroke="rgba(80,55,15,.5)" stroke-width="1.4" rx="3"/>
+    <rect x="475" y="445" width="490" height="220" stroke="rgba(80,55,15,.45)" stroke-width="1.3" rx="3"/>
+    <rect x="448" y="434" width="544" height="244" stroke="rgba(80,55,15,.4)" stroke-width="1.2" rx="3"/>
+    <rect x="418" y="422" width="604" height="268" stroke="rgba(80,55,15,.35)" stroke-width="1.1" rx="4"/>
+    <rect x="385" y="409" width="670" height="294" stroke="rgba(80,55,15,.3)" stroke-width="1" rx="4"/>
+    <rect x="350" y="395" width="740" height="320" stroke="rgba(80,55,15,.25)" stroke-width="1" rx="5"/>
+    <rect x="312" y="380" width="816" height="348" stroke="rgba(80,55,15,.2)" stroke-width="1" rx="5"/>
+  </g>
+  <!-- Green meadow glow at castle base — light amid darkness -->
+  <ellipse cx="720" cy="668" rx="420" ry="55" fill="rgba(110,165,75,.22)" filter="url(#lblur)"/>
+  <ellipse cx="720" cy="672" rx="300" ry="38" fill="rgba(140,195,95,.25)" filter="url(#lblur)"/>
+  <ellipse cx="720" cy="676" rx="190" ry="24" fill="rgba(165,215,110,.2)" filter="url(#lblur)"/>
+  <!-- noble castle -->
+  <g transform="translate(580,230)" opacity=".92">
+    <rect x="0" y="200" width="280" height="160" fill="#5a3c10" stroke="#3a2408" stroke-width="2"/>
+    <g fill="#5a3c10" stroke="#3a2408" stroke-width="1.5">
+      <rect x="0" y="185" width="18" height="18"/><rect x="28" y="185" width="18" height="18"/>
+      <rect x="56" y="185" width="18" height="18"/><rect x="84" y="185" width="18" height="18"/>
+      <rect x="112" y="185" width="18" height="18"/><rect x="140" y="185" width="18" height="18"/>
+      <rect x="168" y="185" width="18" height="18"/><rect x="196" y="185" width="18" height="18"/>
+      <rect x="224" y="185" width="18" height="18"/><rect x="252" y="185" width="18" height="18"/>
+    </g>
+    <rect x="-18" y="130" width="50" height="235" fill="#4a3008" stroke="#3a2408" stroke-width="2"/>
+    <rect x="248" y="110" width="50" height="255" fill="#4a3008" stroke="#3a2408" stroke-width="2"/>
+    <rect x="95" y="85" width="55" height="120" fill="#5a3810" stroke="#3a2408" stroke-width="2"/>
+    <polygon points="-18,130 -3,100 32,100 32,130" fill="#3a2408"/>
+    <polygon points="298,110 313,78 298,78 248,110" fill="#3a2408"/>
+    <polygon points="95,85 122,55 150,85" fill="#3a2408"/>
+    <path d="M110 360 L110 290 Q140 275 170 290 L170 360Z" fill="#1a0c00"/>
+    <ellipse cx="140" cy="200" rx="160" ry="100" fill="url(#cglw)" filter="url(#lblur)"/>
+  </g>
+  <!-- Five poets gathered inside the castle: Homer, Virgil, Horace, Ovid, Lucan -->
+  <g fill="#1c1003" opacity=".9">
+    <!-- Homer (center, with laurel) -->
+    <ellipse cx="720" cy="568" rx="6.5" ry="22"/>
+    <circle cx="720" cy="542" r="7"/>
+    <path d="M712 537 L716 532 L720 535 L724 532 L728 537" stroke="#3a5818" stroke-width="1.2" fill="none"/>
+    <!-- Virgil (left of Homer, also laureled) -->
+    <ellipse cx="700" cy="571" rx="5.5" ry="20"/>
+    <circle cx="700" cy="548" r="6"/>
+    <path d="M694 544 L697 540 L700 542 L703 540 L706 544" stroke="#3a5818" stroke-width="1" fill="none"/>
+    <!-- Horace (far left) -->
+    <ellipse cx="681" cy="574" rx="5" ry="18"/>
+    <circle cx="681" cy="554" r="5.5"/>
+    <!-- Ovid (right of Homer) -->
+    <ellipse cx="740" cy="571" rx="5.5" ry="20"/>
+    <circle cx="740" cy="548" r="6"/>
+    <!-- Lucan (far right) -->
+    <ellipse cx="759" cy="574" rx="5" ry="18"/>
+    <circle cx="759" cy="554" r="5.5"/>
+  </g>
+  <!-- cypress trees -->
+  <g fill="#3a2808" opacity=".85">
+    <ellipse cx="420" cy="580" rx="14" ry="60"/>
+    <ellipse cx="438" cy="572" rx="12" ry="50"/>
+    <ellipse cx="1050" cy="575" rx="15" ry="65"/>
+    <ellipse cx="1068" cy="568" rx="12" ry="54"/>
+    <ellipse cx="980" cy="585" rx="13" ry="55"/>
+    <ellipse cx="300" cy="590" rx="11" ry="48"/>
+  </g>
+  <!-- noble souls in distance -->
+  <g fill="#2a1c04" opacity=".7">
+    <ellipse cx="500" cy="640" rx="5" ry="18"/><ellipse cx="515" cy="642" rx="4" ry="16"/>
+    <ellipse cx="800" cy="638" rx="5" ry="19"/><ellipse cx="812" cy="641" rx="4" ry="17"/>
+    <ellipse cx="825" cy="639" rx="4" ry="18"/><ellipse cx="920" cy="645" rx="5" ry="17"/>
+    <ellipse cx="640" cy="643" rx="5" ry="18"/><ellipse cx="655" cy="641" rx="4" ry="16"/>
+    <ellipse cx="670" cy="643" rx="5" ry="17"/>
+  </g>
+  <path d="M0 720 Q360 695 720 710 Q1080 698 1440 708 L1440 900 L0 900Z" fill="#4a3008"/>
+  <path d="M0 760 Q360 745 720 752 Q1080 748 1440 755 L1440 900 L0 900Z" fill="#3a2208"/>
+  <!-- Drifting wisps of sighs (no torment, only longing) -->
+  <g opacity=".6" fill="none" stroke-linecap="round">
+    <path d="M180 700 Q200 670 188 640 Q210 615 195 588" stroke="rgba(228,212,170,.4)" stroke-width="3" style="animation:embr 11s ease-out infinite"/>
+    <path d="M380 720 Q360 690 380 660 Q358 632 380 605" stroke="rgba(228,212,170,.36)" stroke-width="2.5" style="animation:embr 13s ease-out 2s infinite"/>
+    <path d="M520 700 Q540 670 525 640 Q545 615 530 590" stroke="rgba(228,212,170,.34)" stroke-width="2.5" style="animation:embr 12s ease-out 1s infinite"/>
+    <path d="M888 705 Q868 675 888 645 Q868 620 888 595" stroke="rgba(228,212,170,.36)" stroke-width="2.5" style="animation:embr 14s ease-out 3s infinite"/>
+    <path d="M1078 720 Q1098 690 1083 660 Q1103 635 1088 605" stroke="rgba(228,212,170,.4)" stroke-width="3" style="animation:embr 12.5s ease-out .5s infinite"/>
+    <path d="M1262 700 Q1242 670 1262 640 Q1242 615 1262 590" stroke="rgba(228,212,170,.34)" stroke-width="2.5" style="animation:embr 11.5s ease-out 2.5s infinite"/>
+    <path d="M620 715 Q640 685 625 655 Q645 628 630 602" stroke="rgba(228,212,170,.32)" stroke-width="2.2" style="animation:embr 13.5s ease-out 1.8s infinite"/>
+    <path d="M820 712 Q800 682 820 652 Q800 625 820 598" stroke="rgba(228,212,170,.32)" stroke-width="2.2" style="animation:embr 14.5s ease-out 2.8s infinite"/>
+  </g>
+</svg>
+</div>
+
+<!-- ═════════════════════════════════════════════
+     CIRCLE II — LUST
+═════════════════════════════════════════════ -->
+<div id="sc1" class="screen">
+<svg class="bg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="lstorm" cx="50%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#380d5c"/>
+      <stop offset="55%" stop-color="#1c0630"/>
+      <stop offset="100%" stop-color="#080010"/>
+    </radialGradient>
+    <filter id="lustblur"><feGaussianBlur stdDeviation="10"/></filter>
+  </defs>
+  <rect width="1440" height="900" fill="url(#lstorm)"/>
+  <ellipse cx="720" cy="420" rx="380" ry="280" fill="rgba(180,60,160,.12)" filter="url(#lustblur)"/>
+  <ellipse cx="720" cy="420" rx="180" ry="140" fill="rgba(200,80,180,.18)" filter="url(#lustblur)"/>
+  <!-- swirling wind bands -->
+  <g opacity=".35" fill="none">
+    <path d="M-100 200 Q360 150 720 220 Q1080 295 1540 210" stroke="rgba(220,140,255,.5)" stroke-width="120" style="animation:sweep 8s linear infinite"/>
+    <path d="M-100 380 Q360 320 720 390 Q1080 460 1540 370" stroke="rgba(180,100,220,.4)" stroke-width="90" style="animation:sweep 11s linear 2s infinite"/>
+    <path d="M-100 550 Q360 490 720 555 Q1080 620 1540 530" stroke="rgba(200,120,240,.35)" stroke-width="75" style="animation:sweep 9.5s linear 1s infinite"/>
+  </g>
+  <!-- finer wind streaks -->
+  <g stroke="rgba(210,150,255,.22)" stroke-width="1.5" fill="none">
+    <path d="M-50 180 Q400 140 900 200 Q1200 240 1500 170" style="animation:sweep 6s linear infinite"/>
+    <path d="M-50 350 Q450 300 900 370 Q1250 420 1500 350" style="animation:sweep 7.5s linear 1.5s infinite"/>
+    <path d="M-50 480 Q300 440 800 510 Q1100 555 1500 490" style="animation:sweep 9s linear .5s infinite"/>
+    <path d="M-50 620 Q500 570 900 635 Q1200 680 1500 620" style="animation:sweep 8s linear 3s infinite"/>
+  </g>
+  <!-- distant lightning -->
+  <g opacity=".55" style="animation:gpulse 5s ease-in-out 1.5s infinite">
+    <polyline points="820,50 805,150 830,148 810,280" stroke="rgba(230,190,255,.6)" stroke-width="1.5" fill="none"/>
+  </g>
+  <!-- MINOS — judge of the damned, seated at the entrance -->
+  <g transform="translate(60,400)" opacity=".92">
+    <!-- throne / rocky seat -->
+    <ellipse cx="65" cy="225" rx="68" ry="32" fill="#1a0820"/>
+    <path d="M15 230 L25 195 L105 195 L115 230Z" fill="#15041a" stroke="#080010" stroke-width="1.5"/>
+    <!-- torso -->
+    <path d="M28 175 Q65 110 102 175 L108 215 Q65 230 22 215Z" fill="#28102e" stroke="#100418" stroke-width="2"/>
+    <!-- arms -->
+    <path d="M30 165 Q15 145 18 120" stroke="#28102e" stroke-width="11" stroke-linecap="round" fill="none"/>
+    <path d="M100 165 Q120 140 132 105" stroke="#28102e" stroke-width="11" stroke-linecap="round" fill="none"/>
+    <circle cx="135" cy="100" r="6" fill="#3a1840"/>
+    <!-- head -->
+    <ellipse cx="65" cy="80" rx="22" ry="25" fill="#1a0820" stroke="#100418" stroke-width="1.5"/>
+    <!-- horns -->
+    <path d="M48 60 Q38 34 41 22" stroke="#0a0210" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M82 60 Q92 34 89 22" stroke="#0a0210" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <!-- eyes / face -->
+    <ellipse cx="55" cy="78" rx="3.2" ry="4" fill="#cc2200"/>
+    <ellipse cx="75" cy="78" rx="3.2" ry="4" fill="#cc2200"/>
+    <path d="M50 96 Q65 105 80 96" stroke="#0a0210" stroke-width="2.5" fill="none"/>
+    <path d="M52 100 Q65 112 78 100" fill="#0a0210" opacity=".7"/>
+    <!-- coiling serpent tail — animated -->
+    <g style="transform-origin:30px 215px;animation:minosTail 4.5s ease-in-out infinite">
+      <path d="M30 215 Q-8 235 -2 268 Q22 290 5 320 Q-22 348 12 372 Q40 390 18 420" stroke="#1a0820" stroke-width="11" stroke-linecap="round" fill="none"/>
+      <path d="M30 215 Q-6 232 0 262 Q20 280 6 308" stroke="#28102e" stroke-width="6" stroke-linecap="round" fill="none" opacity=".6"/>
+    </g>
+    <!-- tail tip flicker -->
+    <circle cx="18" cy="420" r="3" fill="#cc2200" opacity=".7" style="animation:gpulse 2s ease-in-out infinite"/>
+  </g>
+  <!-- Flock of starlings — souls swept by lust's gale, in clumped formations -->
+  <g style="animation:sweep 9s linear infinite" opacity=".8">
+    <g fill="#0a0214">
+      <path d="M0 280 L5 277 L10 280 L5 281Z"/>
+      <path d="M14 272 L19 269 L24 272 L19 273Z"/>
+      <path d="M28 286 L33 283 L38 286 L33 287Z"/>
+      <path d="M42 274 L47 271 L52 274 L47 275Z"/>
+      <path d="M8 295 L13 292 L18 295 L13 296Z"/>
+      <path d="M22 302 L27 299 L32 302 L27 303Z"/>
+      <path d="M36 296 L41 293 L46 296 L41 297Z"/>
+      <path d="M50 290 L55 287 L60 290 L55 291Z"/>
+      <path d="M58 282 L63 279 L68 282 L63 283Z"/>
+      <path d="M16 312 L21 309 L26 312 L21 313Z"/>
+      <path d="M30 318 L35 315 L40 318 L35 319Z"/>
+      <path d="M44 308 L49 305 L54 308 L49 309Z"/>
+    </g>
+  </g>
+  <g style="animation:sweep 11s linear 2.2s infinite" opacity=".75">
+    <g fill="#0a0214">
+      <path d="M0 460 L5 457 L10 460 L5 461Z"/>
+      <path d="M14 452 L19 449 L24 452 L19 453Z"/>
+      <path d="M28 466 L33 463 L38 466 L33 467Z"/>
+      <path d="M8 475 L13 472 L18 475 L13 476Z"/>
+      <path d="M22 482 L27 479 L32 482 L27 483Z"/>
+      <path d="M36 476 L41 473 L46 476 L41 477Z"/>
+      <path d="M50 470 L55 467 L60 470 L55 471Z"/>
+      <path d="M16 492 L21 489 L26 492 L21 493Z"/>
+      <path d="M30 498 L35 495 L40 498 L35 499Z"/>
+      <path d="M44 488 L49 485 L54 488 L49 489Z"/>
+    </g>
+  </g>
+  <g style="animation:sweep 13s linear 5s infinite" opacity=".7">
+    <g fill="#0a0214">
+      <path d="M0 320 L5 317 L10 320 L5 321Z"/>
+      <path d="M14 312 L19 309 L24 312 L19 313Z"/>
+      <path d="M28 326 L33 323 L38 326 L33 327Z"/>
+      <path d="M8 335 L13 332 L18 335 L13 336Z"/>
+      <path d="M22 342 L27 339 L32 342 L27 343Z"/>
+      <path d="M36 336 L41 333 L46 336 L41 337Z"/>
+      <path d="M50 330 L55 327 L60 330 L55 331Z"/>
+      <path d="M16 352 L21 349 L26 352 L21 353Z"/>
+      <path d="M30 358 L35 355 L40 358 L35 359Z"/>
+    </g>
+  </g>
+  <!-- Paolo & Francesca — inseparable lovers, prominent -->
+  <g style="animation:sweep 14s linear infinite">
+    <ellipse cx="0" cy="380" rx="14" ry="32" fill="rgba(100,42,125,.95)"/>
+    <ellipse cx="17" cy="374" rx="13" ry="30" fill="rgba(125,55,148,.95)"/>
+    <circle cx="7" cy="350" r="11" fill="rgba(108,46,132,.9)"/>
+    <circle cx="22" cy="346" r="10" fill="rgba(118,50,140,.9)"/>
+    <!-- intertwined arms -->
+    <path d="M-3 370 Q9 360 19 370" stroke="rgba(140,65,165,.85)" stroke-width="4.5" fill="none"/>
+    <path d="M2 390 Q11 385 22 390" stroke="rgba(130,55,155,.7)" stroke-width="3" fill="none"/>
+  </g>
+  <!-- Other swept lovers -->
+  <g style="animation:sweep 12s linear 2s infinite">
+    <ellipse cx="0" cy="240" rx="12" ry="28" fill="rgba(85,32,108,.9)"/>
+    <ellipse cx="14" cy="234" rx="10" ry="26" fill="rgba(105,42,128,.9)"/>
+    <circle cx="6" cy="214" r="9" fill="rgba(95,38,118,.85)"/>
+    <circle cx="18" cy="210" r="8" fill="rgba(105,42,128,.85)"/>
+    <path d="M-2 230 Q8 222 16 230" stroke="rgba(115,48,138,.75)" stroke-width="4" fill="none"/>
+  </g>
+  <g style="animation:sweep 17s linear 5s infinite">
+    <ellipse cx="0" cy="540" rx="11" ry="26" fill="rgba(70,22,90,.9)"/>
+    <ellipse cx="13" cy="535" rx="9" ry="24" fill="rgba(90,32,110,.9)"/>
+    <circle cx="6" cy="514" r="8" fill="rgba(80,28,100,.85)"/>
+    <circle cx="16" cy="510" r="7" fill="rgba(90,32,110,.85)"/>
+    <path d="M-1 530 Q7 524 14 530" stroke="rgba(100,38,120,.7)" stroke-width="3.5" fill="none"/>
+  </g>
+  <g style="animation:sweep 10s linear 7s infinite">
+    <ellipse cx="0" cy="640" rx="10" ry="24" fill="rgba(65,18,82,.9)"/>
+    <ellipse cx="12" cy="636" rx="9" ry="22" fill="rgba(82,28,100,.9)"/>
+    <circle cx="5" cy="614" r="8" fill="rgba(78,30,95,.85)"/>
+    <circle cx="14" cy="612" r="7" fill="rgba(78,30,95,.85)"/>
+  </g>
+  <g style="animation:sweep 19s linear .5s infinite">
+    <ellipse cx="0" cy="160" rx="13" ry="28" fill="rgba(95,38,118,.9)"/>
+    <ellipse cx="15" cy="155" rx="11" ry="25" fill="rgba(115,48,138,.9)"/>
+    <circle cx="7" cy="132" r="9" fill="rgba(105,42,128,.85)"/>
+    <circle cx="20" cy="129" r="8" fill="rgba(115,48,138,.85)"/>
+  </g>
+  <!-- additional embracing pairs -->
+  <g style="animation:sweep 15s linear 4s infinite">
+    <ellipse cx="0" cy="320" rx="11" ry="26" fill="rgba(78,28,98,.9)"/>
+    <ellipse cx="13" cy="315" rx="10" ry="24" fill="rgba(98,38,118,.9)"/>
+    <circle cx="6" cy="294" r="9" fill="rgba(88,34,108,.85)"/>
+    <circle cx="17" cy="291" r="8" fill="rgba(98,38,118,.85)"/>
+    <path d="M-2 312 Q7 304 16 312" stroke="rgba(108,46,128,.7)" stroke-width="3.5" fill="none"/>
+  </g>
+  <g style="animation:sweep 16s linear 8s infinite">
+    <ellipse cx="0" cy="480" rx="12" ry="27" fill="rgba(88,34,110,.9)"/>
+    <ellipse cx="14" cy="475" rx="10" ry="25" fill="rgba(108,44,130,.9)"/>
+    <circle cx="6" cy="453" r="9" fill="rgba(98,38,118,.85)"/>
+    <circle cx="18" cy="450" r="8" fill="rgba(108,44,130,.85)"/>
+    <path d="M-2 472 Q8 464 16 472" stroke="rgba(118,52,138,.7)" stroke-width="3.5" fill="none"/>
+  </g>
+  <g style="animation:sweep 18s linear 11s infinite">
+    <ellipse cx="0" cy="600" rx="11" ry="25" fill="rgba(72,24,92,.9)"/>
+    <ellipse cx="13" cy="595" rx="10" ry="23" fill="rgba(92,34,112,.9)"/>
+    <circle cx="6" cy="574" r="8" fill="rgba(82,30,102,.85)"/>
+    <circle cx="17" cy="572" r="8" fill="rgba(92,34,112,.85)"/>
+    <path d="M-2 592 Q7 586 16 592" stroke="rgba(102,42,122,.7)" stroke-width="3.2" fill="none"/>
+  </g>
+  <g style="animation:sweep 14.5s linear 3.5s infinite">
+    <ellipse cx="0" cy="700" rx="10" ry="23" fill="rgba(65,20,85,.88)"/>
+    <ellipse cx="12" cy="696" rx="9" ry="22" fill="rgba(85,28,105,.88)"/>
+    <circle cx="5" cy="676" r="8" fill="rgba(75,24,95,.83)"/>
+    <circle cx="15" cy="674" r="7" fill="rgba(85,28,105,.83)"/>
+  </g>
+  <!-- foreground darkness -->
+  <path d="M0 760 Q720 740 1440 752 L1440 900 L0 900Z" fill="rgba(8,2,15,.85)"/>
+</svg>
+</div>
+
+<!-- ═════════════════════════════════════════════
+     CIRCLE III — GLUTTONY
+═════════════════════════════════════════════ -->
+<div id="sc2" class="screen">
+<svg class="bg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="gsky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e1e1e"/><stop offset="50%" stop-color="#141414"/>
+      <stop offset="100%" stop-color="#0a0a08"/>
+    </linearGradient>
+  </defs>
+  <rect width="1440" height="900" fill="url(#gsky)"/>
+  <ellipse cx="300" cy="120" rx="320" ry="90" fill="rgba(45,45,42,.9)"/>
+  <ellipse cx="720" cy="80" rx="400" ry="100" fill="rgba(40,40,38,.95)"/>
+  <ellipse cx="1150" cy="110" rx="330" ry="85" fill="rgba(42,42,40,.9)"/>
+  <ellipse cx="500" cy="60" rx="250" ry="70" fill="rgba(35,35,33,.85)"/>
+  <ellipse cx="950" cy="55" rx="280" ry="75" fill="rgba(38,38,36,.88)"/>
+  <!-- Black snow flakes drifting with the rain -->
+  <g fill="rgba(20,20,18,.85)">
+    <circle cx="80" cy="0" r="1.8" style="animation:blackSnow 6s linear infinite"/>
+    <circle cx="170" cy="0" r="2" style="animation:blackSnow 7s linear .8s infinite"/>
+    <circle cx="260" cy="0" r="1.5" style="animation:blackSnow 5.5s linear 1.4s infinite"/>
+    <circle cx="350" cy="0" r="2" style="animation:blackSnow 6.8s linear .3s infinite"/>
+    <circle cx="440" cy="0" r="1.6" style="animation:blackSnow 6.2s linear 2s infinite"/>
+    <circle cx="530" cy="0" r="2.2" style="animation:blackSnow 7.5s linear .5s infinite"/>
+    <circle cx="620" cy="0" r="1.7" style="animation:blackSnow 5.8s linear 1.7s infinite"/>
+    <circle cx="710" cy="0" r="2" style="animation:blackSnow 6.5s linear 2.4s infinite"/>
+    <circle cx="800" cy="0" r="1.5" style="animation:blackSnow 7.2s linear 1s infinite"/>
+    <circle cx="890" cy="0" r="2.1" style="animation:blackSnow 6s linear 3s infinite"/>
+    <circle cx="980" cy="0" r="1.8" style="animation:blackSnow 6.3s linear .7s infinite"/>
+    <circle cx="1070" cy="0" r="2" style="animation:blackSnow 7s linear 2.2s infinite"/>
+    <circle cx="1160" cy="0" r="1.6" style="animation:blackSnow 5.6s linear 1.3s infinite"/>
+    <circle cx="1250" cy="0" r="2.2" style="animation:blackSnow 6.7s linear .4s infinite"/>
+    <circle cx="1340" cy="0" r="1.7" style="animation:blackSnow 7.3s linear 2.7s infinite"/>
+    <circle cx="1420" cy="0" r="2" style="animation:blackSnow 6.1s linear 1.9s infinite"/>
+  </g>
+  <!-- rain -->
+  <g fill="rgba(140,160,175,.55)">
+    <rect x="48" y="0" width="1.2" height="18" style="animation:rain 1.8s linear infinite"/>
+    <rect x="96" y="0" width="1" height="15" style="animation:rain 2.1s linear .4s infinite"/>
+    <rect x="144" y="0" width="1.2" height="18" style="animation:rain 1.6s linear .8s infinite"/>
+    <rect x="192" y="0" width="1" height="14" style="animation:rain 2.3s linear .2s infinite"/>
+    <rect x="240" y="0" width="1.2" height="17" style="animation:rain 1.9s linear 1s infinite"/>
+    <rect x="288" y="0" width="1" height="16" style="animation:rain 2s linear .6s infinite"/>
+    <rect x="336" y="0" width="1.2" height="18" style="animation:rain 1.7s linear 1.4s infinite"/>
+    <rect x="384" y="0" width="1" height="15" style="animation:rain 2.2s linear .3s infinite"/>
+    <rect x="432" y="0" width="1.2" height="17" style="animation:rain 1.85s linear .9s infinite"/>
+    <rect x="480" y="0" width="1" height="16" style="animation:rain 2.05s linear .1s infinite"/>
+    <rect x="528" y="0" width="1.2" height="18" style="animation:rain 1.75s linear 1.2s infinite"/>
+    <rect x="576" y="0" width="1" height="14" style="animation:rain 2.15s linear .5s infinite"/>
+    <rect x="624" y="0" width="1.2" height="17" style="animation:rain 1.95s linear .7s infinite"/>
+    <rect x="672" y="0" width="1" height="16" style="animation:rain 2.3s linear 1.6s infinite"/>
+    <rect x="720" y="0" width="1.2" height="18" style="animation:rain 1.65s linear .4s infinite"/>
+    <rect x="768" y="0" width="1" height="15" style="animation:rain 2.1s linear 1.1s infinite"/>
+    <rect x="816" y="0" width="1.2" height="17" style="animation:rain 1.8s linear .2s infinite"/>
+    <rect x="864" y="0" width="1" height="16" style="animation:rain 2.25s linear .8s infinite"/>
+    <rect x="912" y="0" width="1.2" height="18" style="animation:rain 1.7s linear 1.5s infinite"/>
+    <rect x="960" y="0" width="1" height="14" style="animation:rain 2s linear .3s infinite"/>
+    <rect x="1008" y="0" width="1.2" height="17" style="animation:rain 1.9s linear 1.3s infinite"/>
+    <rect x="1056" y="0" width="1" height="16" style="animation:rain 2.2s linear .6s infinite"/>
+    <rect x="1104" y="0" width="1.2" height="18" style="animation:rain 1.75s linear .9s infinite"/>
+    <rect x="1152" y="0" width="1" height="15" style="animation:rain 2.05s linear 1.7s infinite"/>
+    <rect x="1200" y="0" width="1.2" height="17" style="animation:rain 1.85s linear .4s infinite"/>
+    <rect x="1248" y="0" width="1" height="16" style="animation:rain 2.1s linear 1s infinite"/>
+    <rect x="1296" y="0" width="1.2" height="18" style="animation:rain 1.6s linear .2s infinite"/>
+    <rect x="1344" y="0" width="1" height="14" style="animation:rain 2.3s linear .7s infinite"/>
+    <rect x="1392" y="0" width="1.2" height="17" style="animation:rain 1.95s linear 1.4s infinite"/>
+  </g>
+  <!-- mud -->
+  <path d="M0 680 Q360 660 720 672 Q1080 662 1440 668 L1440 900 L0 900Z" fill="#2a1c08"/>
+  <path d="M0 720 Q400 705 720 714 Q1040 706 1440 712 L1440 900 L0 900Z" fill="#221608"/>
+  <path d="M0 760 Q360 752 720 758 Q1080 752 1440 756 L1440 900 L0 900Z" fill="#1c1205"/>
+  <ellipse cx="300" cy="745" rx="80" ry="18" fill="rgba(50,35,12,.7)"/>
+  <ellipse cx="850" cy="752" rx="100" ry="22" fill="rgba(50,35,12,.7)"/>
+  <ellipse cx="1200" cy="748" rx="75" ry="16" fill="rgba(50,35,12,.7)"/>
+  <!-- fallen figures -->
+  <g fill="#1a1005" opacity=".8">
+    <ellipse cx="200" cy="762" rx="35" ry="10" transform="rotate(-8,200,762)"/>
+    <ellipse cx="210" cy="756" rx="8" ry="8"/>
+    <ellipse cx="600" cy="768" rx="40" ry="10" transform="rotate(5,600,768)"/>
+    <ellipse cx="608" cy="762" rx="8" ry="8"/>
+    <ellipse cx="1100" cy="764" rx="38" ry="10" transform="rotate(-5,1100,764)"/>
+    <ellipse cx="1108" cy="758" rx="8" ry="8"/>
+  </g>
+  <!-- Cerberus -->
+  <g transform="translate(580,400)" style="animation:chd 4s ease-in-out infinite">
+    <ellipse cx="140" cy="220" rx="120" ry="75" fill="#1a1208" stroke="#0a0806" stroke-width="2"/>
+    <rect x="60" y="278" width="28" height="70" rx="8" fill="#181008"/>
+    <rect x="105" y="280" width="28" height="68" rx="8" fill="#181008"/>
+    <rect x="165" y="278" width="28" height="70" rx="8" fill="#181008"/>
+    <rect x="208" y="280" width="28" height="68" rx="8" fill="#181008"/>
+    <path d="M258 220 Q310 180 290 140 Q310 120 330 150" stroke="#181008" stroke-width="18" fill="none" stroke-linecap="round"/>
+    <path d="M80 165 Q60 110 50 60" stroke="#1a1208" stroke-width="38" stroke-linecap="round" fill="none"/>
+    <path d="M140 148 Q140 90 140 45" stroke="#1a1208" stroke-width="40" stroke-linecap="round" fill="none"/>
+    <path d="M200 165 Q220 110 230 60" stroke="#1a1208" stroke-width="38" stroke-linecap="round" fill="none"/>
+    <ellipse cx="45" cy="45" rx="42" ry="36" fill="#1a1208" stroke="#0a0806" stroke-width="1.5"/>
+    <ellipse cx="28" cy="38" rx="6" ry="7" fill="#4a1205"/>
+    <ellipse cx="62" cy="38" rx="6" ry="7" fill="#4a1205"/>
+    <path d="M22 62 Q45 72 68 62" stroke="#5a1808" stroke-width="3" fill="none"/>
+    <g fill="#e8e0d0"><polygon points="28,66 32,78 36,66"/><polygon points="42,68 46,80 50,68"/><polygon points="56,66 60,78 64,66"/></g>
+    <ellipse cx="140" cy="36" rx="46" ry="38" fill="#1c1408" stroke="#0a0806" stroke-width="1.5"/>
+    <ellipse cx="122" cy="28" rx="7" ry="8" fill="#550a00"/>
+    <ellipse cx="158" cy="28" rx="7" ry="8" fill="#550a00"/>
+    <path d="M114 55 Q140 67 166 55" stroke="#660c00" stroke-width="3.5" fill="none"/>
+    <g fill="#e8e0d0"><polygon points="122,60 126,74 130,60"/><polygon points="136,62 140,76 144,62"/><polygon points="150,60 154,74 158,60"/></g>
+    <ellipse cx="235" cy="45" rx="42" ry="36" fill="#1a1208" stroke="#0a0806" stroke-width="1.5"/>
+    <ellipse cx="218" cy="38" rx="6" ry="7" fill="#4a1205"/>
+    <ellipse cx="252" cy="38" rx="6" ry="7" fill="#4a1205"/>
+    <path d="M212 62 Q235 72 258 62" stroke="#5a1808" stroke-width="3" fill="none"/>
+    <g fill="#e8e0d0"><polygon points="218,66 222,78 226,66"/><polygon points="232,68 236,80 240,68"/><polygon points="246,66 250,78 254,66"/></g>
+    <!-- left head turned outward -->
+    <ellipse cx="22" cy="52" rx="10" ry="6" fill="#1a1208" opacity=".9"/>
+    <!-- right head turned outward -->
+    <ellipse cx="258" cy="52" rx="10" ry="6" fill="#1a1208" opacity=".9"/>
+    <!-- claws — clawing downward into the mud -->
+    <g stroke="#0a0806" stroke-width="2" stroke-linecap="round" fill="none">
+      <line x1="65" y1="350" x2="62" y2="362"/><line x1="72" y1="350" x2="71" y2="364"/><line x1="80" y1="350" x2="80" y2="362"/>
+      <line x1="110" y1="350" x2="107" y2="362"/><line x1="117" y1="350" x2="116" y2="364"/><line x1="124" y1="350" x2="124" y2="362"/>
+      <line x1="170" y1="350" x2="167" y2="362"/><line x1="177" y1="350" x2="176" y2="364"/><line x1="184" y1="350" x2="184" y2="362"/>
+      <line x1="213" y1="350" x2="210" y2="362"/><line x1="220" y1="350" x2="219" y2="364"/><line x1="227" y1="350" x2="227" y2="362"/>
+    </g>
+  </g>
+  <!-- Claw furrows in the mud beneath Cerberus -->
+  <g stroke="rgba(15,8,2,.55)" stroke-width="1.5" fill="none">
+    <path d="M620 770 L640 778 L660 776 L680 782"/>
+    <path d="M700 776 L720 784 L740 780 L760 786"/>
+    <path d="M780 776 L800 783 L820 779 L840 786"/>
+  </g>
+  <!-- Prostrate figures in mud, arms reaching upward -->
+  <g fill="#1a1005" opacity=".82">
+    <ellipse cx="330" cy="775" rx="32" ry="9" transform="rotate(4,330,775)"/>
+    <circle cx="338" cy="770" r="7"/>
+    <path d="M340 765 Q352 740 360 720" stroke="#1a1005" stroke-width="5" stroke-linecap="round" fill="none"/>
+    <path d="M345 770 Q358 752 362 738" stroke="#1a1005" stroke-width="4" stroke-linecap="round" fill="none"/>
+
+    <ellipse cx="450" cy="780" rx="36" ry="9" transform="rotate(-6,450,780)"/>
+    <circle cx="442" cy="772" r="7"/>
+    <path d="M440 768 Q425 745 415 728" stroke="#1a1005" stroke-width="5" stroke-linecap="round" fill="none"/>
+
+    <ellipse cx="950" cy="780" rx="34" ry="9" transform="rotate(7,950,780)"/>
+    <circle cx="958" cy="773" r="7"/>
+    <path d="M962 768 Q975 745 980 725" stroke="#1a1005" stroke-width="5" stroke-linecap="round" fill="none"/>
+    <path d="M955 770 Q968 752 970 736" stroke="#1a1005" stroke-width="4" stroke-linecap="round" fill="none"/>
+
+    <ellipse cx="1280" cy="775" rx="33" ry="9" transform="rotate(-4,1280,775)"/>
+    <circle cx="1272" cy="769" r="7"/>
+    <path d="M1268 765 Q1255 745 1248 728" stroke="#1a1005" stroke-width="5" stroke-linecap="round" fill="none"/>
+
+    <ellipse cx="170" cy="784" rx="30" ry="8" transform="rotate(3,170,784)"/>
+    <circle cx="178" cy="778" r="6"/>
+    <path d="M180 773 Q190 755 195 740" stroke="#1a1005" stroke-width="4" stroke-linecap="round" fill="none"/>
+
+    <ellipse cx="1060" cy="785" rx="30" ry="8" transform="rotate(-3,1060,785)"/>
+    <circle cx="1052" cy="779" r="6"/>
+    <path d="M1048 774 Q1038 755 1032 740" stroke="#1a1005" stroke-width="4" stroke-linecap="round" fill="none"/>
+  </g>
+  <!-- CIACCO — sitting upright in the mud, addressing Dante -->
+  <g transform="translate(390,690)" opacity=".92">
+    <!-- mud base -->
+    <ellipse cx="0" cy="80" rx="30" ry="8" fill="#160c02"/>
+    <!-- bent torso, half-sunk -->
+    <path d="M-18 75 Q-22 50 -10 30 Q0 20 12 30 Q22 50 18 75 Z" fill="#1a1005" stroke="#0a0602" stroke-width="1.5"/>
+    <!-- arms — one resting in mud, one slightly raised -->
+    <path d="M-18 50 Q-30 55 -34 65" stroke="#1a1005" stroke-width="6" stroke-linecap="round" fill="none"/>
+    <path d="M16 45 Q28 42 32 30" stroke="#1a1005" stroke-width="6" stroke-linecap="round" fill="none"/>
+    <!-- head -->
+    <ellipse cx="0" cy="14" rx="11" ry="13" fill="#22150a" stroke="#0a0602" stroke-width="1.5"/>
+    <!-- weary face -->
+    <ellipse cx="-3.5" cy="13" rx="1.6" ry="1.4" fill="#0a0602"/>
+    <ellipse cx="3.5" cy="13" rx="1.6" ry="1.4" fill="#0a0602"/>
+    <path d="M-4 19 Q0 17 4 19" stroke="#0a0602" stroke-width="1.2" fill="none"/>
+    <!-- mud streaks down face -->
+    <path d="M-4 5 L-3 14" stroke="#0a0602" stroke-width=".8" opacity=".5"/>
+  </g>
+</svg>
+</div>
+
+<!-- ═════════════════════════════════════════════
+     CIRCLE IV — GREED
+═════════════════════════════════════════════ -->
+<div id="sc3" class="screen">
+<svg class="bg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="grsky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2c1c05"/><stop offset="50%" stop-color="#1c1204"/>
+      <stop offset="100%" stop-color="#0e0900"/>
+    </linearGradient>
+    <filter id="grblur"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <rect width="1440" height="900" fill="url(#grsky)"/>
+  <!-- Fortune's Wheel slowly turning in the dark sky -->
+  <g transform="translate(1200,180)" opacity=".22">
+    <g style="transform-origin:0 0;animation:wheelTurn 60s linear infinite">
+      <circle cx="0" cy="0" r="120" fill="none" stroke="rgba(180,140,55,.55)" stroke-width="2"/>
+      <circle cx="0" cy="0" r="92" fill="none" stroke="rgba(180,140,55,.4)" stroke-width="1.4"/>
+      <circle cx="0" cy="0" r="64" fill="none" stroke="rgba(180,140,55,.35)" stroke-width="1.2"/>
+      <circle cx="0" cy="0" r="6" fill="rgba(180,140,55,.5)"/>
+      <line x1="-120" y1="0" x2="120" y2="0" stroke="rgba(180,140,55,.45)" stroke-width="1.2"/>
+      <line x1="0" y1="-120" x2="0" y2="120" stroke="rgba(180,140,55,.45)" stroke-width="1.2"/>
+      <line x1="-85" y1="-85" x2="85" y2="85" stroke="rgba(180,140,55,.35)" stroke-width="1"/>
+      <line x1="-85" y1="85" x2="85" y2="-85" stroke="rgba(180,140,55,.35)" stroke-width="1"/>
+      <!-- four figures clinging to the wheel -->
+      <ellipse cx="0" cy="-105" rx="6" ry="11" fill="rgba(180,140,55,.55)"/>
+      <ellipse cx="105" cy="0" rx="11" ry="6" fill="rgba(180,140,55,.55)"/>
+      <ellipse cx="0" cy="105" rx="6" ry="11" fill="rgba(180,140,55,.55)"/>
+      <ellipse cx="-105" cy="0" rx="11" ry="6" fill="rgba(180,140,55,.55)"/>
+    </g>
+  </g>
+  <path d="M0 500 Q200 460 380 490 Q560 450 720 475 Q880 452 1060 478 Q1240 455 1440 470 L1440 900 L0 900Z" fill="#3a2208"/>
+  <polygon points="100,550 60,680 140,680" fill="#2a1808"/>
+  <polygon points="320,520 270,640 370,640" fill="#2a1808"/>
+  <polygon points="1150,535 1100,660 1200,660" fill="#2a1808"/>
+  <polygon points="1360,545 1310,670 1410,670" fill="#2a1808"/>
+  <ellipse cx="720" cy="650" rx="700" ry="180" fill="rgba(140,90,15,.08)" filter="url(#grblur)"/>
+  <path d="M0 680 Q360 665 720 674 Q1080 666 1440 672 L1440 900 L0 900Z" fill="#281505"/>
+  <!-- LEFT crowd pushing right -->
+  <g style="animation:bpL 6s ease-in-out infinite">
+    <g fill="#2a1a05" opacity=".9">
+      <ellipse cx="120" cy="640" rx="13" ry="32"/><circle cx="120" cy="602" r="11"/>
+      <path d="M133 618 L162 628" stroke="#2a1a05" stroke-width="7" stroke-linecap="round"/>
+      <ellipse cx="155" cy="645" rx="12" ry="30"/><circle cx="155" cy="609" r="10"/>
+      <path d="M167 622 L192 630" stroke="#2a1a05" stroke-width="6" stroke-linecap="round"/>
+      <ellipse cx="88" cy="645" rx="11" ry="28"/><circle cx="88" cy="611" r="9"/>
+      <path d="M99 622 L130 632" stroke="#2a1a05" stroke-width="6" stroke-linecap="round"/>
+    </g>
+    <ellipse cx="215" cy="658" rx="45" ry="40" fill="#3a2808" stroke="#251a05" stroke-width="3"/>
+    <path d="M195 640 Q210 630 230 638" stroke="rgba(120,80,20,.3)" stroke-width="2" fill="none"/>
+  </g>
+  <!-- RIGHT crowd pushing left -->
+  <g style="animation:bpR 6s ease-in-out infinite">
+    <g fill="#2a1a05" opacity=".9">
+      <ellipse cx="1320" cy="640" rx="13" ry="32"/><circle cx="1320" cy="602" r="11"/>
+      <path d="M1307 618 L1278 628" stroke="#2a1a05" stroke-width="7" stroke-linecap="round"/>
+      <ellipse cx="1285" cy="645" rx="12" ry="30"/><circle cx="1285" cy="609" r="10"/>
+      <path d="M1273 622 L1248 630" stroke="#2a1a05" stroke-width="6" stroke-linecap="round"/>
+      <ellipse cx="1352" cy="645" rx="11" ry="28"/><circle cx="1352" cy="611" r="9"/>
+      <path d="M1341 622 L1310 632" stroke="#2a1a05" stroke-width="6" stroke-linecap="round"/>
+    </g>
+    <ellipse cx="1225" cy="658" rx="45" ry="40" fill="#3a2808" stroke="#251a05" stroke-width="3"/>
+    <path d="M1205 640 Q1220 630 1240 638" stroke="rgba(120,80,20,.3)" stroke-width="2" fill="none"/>
+  </g>
+  <ellipse cx="720" cy="660" rx="40" ry="20" fill="rgba(180,120,30,.12)" filter="url(#grblur)"/>
+  <g fill="#1c1003" opacity=".5">
+    <ellipse cx="430" cy="672" rx="10" ry="24"/><circle cx="430" cy="642" r="8"/>
+    <ellipse cx="450" cy="674" rx="9" ry="22"/><circle cx="450" cy="646" r="7"/>
+    <ellipse cx="990" cy="672" rx="10" ry="24"/><circle cx="990" cy="642" r="8"/>
+    <ellipse cx="970" cy="674" rx="9" ry="22"/><circle cx="970" cy="646" r="7"/>
+  </g>
+</svg>
+</div>
+
+<!-- ═════════════════════════════════════════════
+     CIRCLE V — WRATH
+═════════════════════════════════════════════ -->
+<div id="sc4" class="screen">
+<svg class="bg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="wsky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#071208"/><stop offset="40%" stop-color="#091808"/>
+      <stop offset="100%" stop-color="#040a04"/>
+    </linearGradient>
+    <linearGradient id="wswamp" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0d2010"/><stop offset="100%" stop-color="#061208"/>
+    </linearGradient>
+  </defs>
+  <rect width="1440" height="900" fill="url(#wsky)"/>
+  <!-- dead trees -->
+  <g stroke="#0f1a0a" stroke-width="5" fill="none" opacity=".7">
+    <line x1="80" y1="700" x2="80" y2="500"/>
+    <line x1="80" y1="520" x2="40" y2="470"/>
+    <line x1="80" y1="540" x2="110" y2="490"/>
+    <line x1="80" y1="560" x2="50" y2="520"/>
+    <line x1="160" y1="700" x2="160" y2="480"/>
+    <line x1="160" y1="510" x2="120" y2="460"/>
+    <line x1="160" y1="530" x2="190" y2="480"/>
+    <line x1="240" y1="700" x2="240" y2="510"/>
+    <line x1="240" y1="530" x2="210" y2="490"/>
+    <line x1="240" y1="550" x2="268" y2="500"/>
+    <line x1="1200" y1="700" x2="1200" y2="490"/>
+    <line x1="1200" y1="510" x2="1165" y2="465"/>
+    <line x1="1200" y1="535" x2="1230" y2="490"/>
+    <line x1="1280" y1="700" x2="1280" y2="505"/>
+    <line x1="1280" y1="525" x2="1248" y2="480"/>
+    <line x1="1280" y1="545" x2="1308" y2="495"/>
+    <line x1="1360" y1="700" x2="1360" y2="485"/>
+    <line x1="1360" y1="510" x2="1332" y2="468"/>
+    <line x1="1360" y1="530" x2="1388" y2="480"/>
+  </g>
+  <path d="M0 640 Q360 618 720 628 Q1080 618 1440 625 L1440 900 L0 900Z" fill="url(#wswamp)"/>
+  <ellipse cx="300" cy="670" rx="90" ry="18" fill="rgba(20,45,18,.6)"/>
+  <ellipse cx="700" cy="660" rx="110" ry="22" fill="rgba(18,40,16,.6)"/>
+  <ellipse cx="1100" cy="675" rx="95" ry="20" fill="rgba(20,42,17,.6)"/>
+  <ellipse cx="500" cy="685" rx="60" ry="14" fill="rgba(22,48,20,.5)"/>
+  <ellipse cx="900" cy="680" rx="80" ry="16" fill="rgba(20,44,18,.5)"/>
+  <!-- bubbles -->
+  <g fill="rgba(30,65,28,.7)">
+    <circle cx="280" cy="680" r="5" style="animation:bub 3.2s ease-out infinite"/>
+    <circle cx="420" cy="672" r="4" style="animation:bub 4.5s ease-out 1s infinite"/>
+    <circle cx="580" cy="665" r="6" style="animation:bub 2.8s ease-out .4s infinite"/>
+    <circle cx="750" cy="670" r="4" style="animation:bub 3.8s ease-out 1.5s infinite"/>
+    <circle cx="900" cy="678" r="5" style="animation:bub 3.1s ease-out .8s infinite"/>
+    <circle cx="1050" cy="668" r="4" style="animation:bub 4.2s ease-out 2s infinite"/>
+    <circle cx="1200" cy="675" r="5" style="animation:bub 2.9s ease-out .6s infinite"/>
+    <circle cx="350" cy="688" r="3" style="animation:bub 5s ease-out 2.5s infinite"/>
+    <circle cx="680" cy="692" r="4" style="animation:bub 3.6s ease-out 3.2s infinite"/>
+  </g>
+  <!-- fighting figures -->
+  <g style="animation:fight 2.5s ease-in-out infinite">
+    <ellipse cx="450" cy="648" rx="11" ry="26" fill="rgba(25,55,20,.9)"/>
+    <circle cx="450" cy="618" r="9" fill="rgba(25,55,20,.9)"/>
+    <path d="M461 630 L490 622" stroke="rgba(25,55,20,.85)" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="502" cy="648" rx="11" ry="26" fill="rgba(22,50,18,.9)"/>
+    <circle cx="502" cy="618" r="9" fill="rgba(22,50,18,.9)"/>
+    <path d="M491 630 L462 622" stroke="rgba(22,50,18,.85)" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g style="animation:fight 3.2s ease-in-out 1s infinite">
+    <ellipse cx="820" cy="644" rx="10" ry="24" fill="rgba(22,52,18,.9)"/>
+    <circle cx="820" cy="616" r="8" fill="rgba(22,52,18,.9)"/>
+    <path d="M830 627 L858 619" stroke="rgba(22,52,18,.85)" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="868" cy="644" rx="10" ry="24" fill="rgba(25,56,21,.9)"/>
+    <circle cx="868" cy="616" r="8" fill="rgba(25,56,21,.9)"/>
+  </g>
+  <g style="animation:fight 2.8s ease-in-out 1.8s infinite">
+    <ellipse cx="620" cy="652" rx="11" ry="26" fill="rgba(20,48,16,.9)"/>
+    <circle cx="620" cy="622" r="9" fill="rgba(20,48,16,.9)"/>
+    <ellipse cx="672" cy="650" rx="10" ry="24" fill="rgba(23,53,19,.9)"/>
+    <circle cx="672" cy="622" r="8" fill="rgba(23,53,19,.9)"/>
+  </g>
+  <g fill="rgba(15,35,12,.5)" opacity=".6">
+    <ellipse cx="180" cy="695" rx="30" ry="8" transform="rotate(-5,180,695)"/>
+    <ellipse cx="1100" cy="698" rx="28" ry="7" transform="rotate(6,1100,698)"/>
+  </g>
+</svg>
+</div>
+
+<!-- ═════════════════════════════════════════════
+     CIRCLE VI — HERESY
+═════════════════════════════════════════════ -->
+<div id="sc5" class="screen">
+<svg class="bg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="hsky" cx="50%" cy="70%" r="70%">
+      <stop offset="0%" stop-color="#220500"/>
+      <stop offset="55%" stop-color="#0e0200"/>
+      <stop offset="100%" stop-color="#040000"/>
+    </radialGradient>
+    <filter id="hblur"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="hblur2"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <rect width="1440" height="900" fill="url(#hsky)"/>
+  <ellipse cx="720" cy="620" rx="600" ry="180" fill="rgba(200,80,15,.18)" filter="url(#hblur)"/>
+  <!-- City of Dis -->
+  <g transform="translate(0,120)" opacity=".75">
+    <rect x="200" y="400" width="1040" height="140" fill="#1c0500" stroke="#2a0800" stroke-width="2"/>
+    <rect x="250" y="240" width="65" height="300" fill="#200600" stroke="#2e0a00" stroke-width="2"/>
+    <polygon points="250,240 282,200 315,240" fill="#2a0800"/>
+    <rect x="420" y="200" width="75" height="340" fill="#200600" stroke="#2e0a00" stroke-width="2"/>
+    <polygon points="420,200 457,155 495,200" fill="#2a0800"/>
+    <rect x="620" y="220" width="70" height="320" fill="#200600" stroke="#2e0a00" stroke-width="2"/>
+    <polygon points="620,220 655,178 690,220" fill="#2a0800"/>
+    <rect x="820" y="195" width="78" height="345" fill="#200600" stroke="#2e0a00" stroke-width="2"/>
+    <polygon points="820,195 859,148 898,195" fill="#2a0800"/>
+    <rect x="1020" y="215" width="68" height="325" fill="#200600" stroke="#2e0a00" stroke-width="2"/>
+    <polygon points="1020,215 1054,172 1088,215" fill="#2a0800"/>
+    <rect x="1160" y="240" width="62" height="300" fill="#200600" stroke="#2e0a00" stroke-width="2"/>
+    <polygon points="1160,240 1191,198 1222,240" fill="#2a0800"/>
+    <g fill="rgba(255,120,30,.6)" style="animation:gpulse 3s ease-in-out infinite">
+      <rect x="272" y="290" width="22" height="28" rx="4"/>
+      <rect x="452" y="260" width="24" height="30" rx="4"/>
+      <rect x="648" y="275" width="22" height="28" rx="4"/>
+      <rect x="848" y="250" width="24" height="32" rx="4"/>
+      <rect x="1038" y="268" width="22" height="28" rx="4"/>
+      <rect x="1176" y="292" width="20" height="26" rx="4"/>
+    </g>
+  </g>
+  <path d="M0 680 Q720 660 1440 670 L1440 900 L0 900Z" fill="#180400"/>
+  <!-- glowing tombs -->
+  <g transform="translate(120,560)">
+    <rect x="0" y="0" width="120" height="70" rx="4" fill="#1a0600" stroke="#3a1005" stroke-width="2"/>
+    <rect x="10" y="8" width="100" height="54" rx="2" fill="rgba(255,110,20,.55)" style="animation:tglow 2.5s ease-in-out infinite"/>
+    <ellipse cx="60" cy="55" rx="80" ry="30" fill="rgba(255,100,15,.2)" filter="url(#hblur2)" style="animation:gpulse 2.5s ease-in-out infinite"/>
+    <ellipse cx="60" cy="32" rx="35" ry="12" fill="rgba(30,5,0,.8)"/>
+    <circle cx="60" cy="22" r="8" fill="rgba(30,5,0,.8)"/>
+  </g>
+  <g transform="translate(300,540)">
+    <rect x="0" y="0" width="130" height="75" rx="4" fill="#1a0600" stroke="#3a1005" stroke-width="2"/>
+    <rect x="10" y="8" width="110" height="59" rx="2" fill="rgba(255,115,25,.5)" style="animation:tglow 3.2s ease-in-out .8s infinite"/>
+    <ellipse cx="65" cy="60" rx="90" ry="32" fill="rgba(255,100,15,.18)" filter="url(#hblur2)"/>
+  </g>
+  <g transform="translate(520,555)">
+    <rect x="0" y="0" width="115" height="68" rx="4" fill="#1a0600" stroke="#3a1005" stroke-width="2"/>
+    <rect x="10" y="8" width="95" height="52" rx="2" fill="rgba(255,105,18,.52)" style="animation:tglow 2.8s ease-in-out 1.4s infinite"/>
+    <ellipse cx="57" cy="55" rx="75" ry="28" fill="rgba(255,95,12,.16)" filter="url(#hblur2)"/>
+  </g>
+  <g transform="translate(720,545)">
+    <rect x="0" y="0" width="125" height="72" rx="4" fill="#1a0600" stroke="#3a1005" stroke-width="2"/>
+    <rect x="10" y="8" width="105" height="56" rx="2" fill="rgba(255,112,22,.54)" style="animation:tglow 3.5s ease-in-out .4s infinite"/>
+    <ellipse cx="62" cy="60" rx="85" ry="30" fill="rgba(255,100,15,.17)" filter="url(#hblur2)"/>
+  </g>
+  <g transform="translate(930,558)">
+    <rect x="0" y="0" width="118" height="70" rx="4" fill="#1a0600" stroke="#3a1005" stroke-width="2"/>
+    <rect x="10" y="8" width="98" height="54" rx="2" fill="rgba(255,108,20,.51)" style="animation:tglow 2.6s ease-in-out 2s infinite"/>
+    <ellipse cx="59" cy="57" rx="78" ry="28" fill="rgba(255,98,14,.16)" filter="url(#hblur2)"/>
+  </g>
+  <g transform="translate(1140,548)">
+    <rect x="0" y="0" width="128" height="74" rx="4" fill="#1a0600" stroke="#3a1005" stroke-width="2"/>
+    <rect x="10" y="8" width="108" height="58" rx="2" fill="rgba(255,114,24,.53)" style="animation:tglow 3s ease-in-out 1.2s infinite"/>
+    <ellipse cx="64" cy="62" rx="88" ry="30" fill="rgba(255,102,16,.18)" filter="url(#hblur2)"/>
+  </g>
+</svg>
+</div>
+
+<!-- ═════════════════════════════════════════════
+     CIRCLE VII — VIOLENCE
+═════════════════════════════════════════════ -->
+<div id="sc6" class="screen">
+<svg class="bg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="vsky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1a0000"/><stop offset="50%" stop-color="#250000"/>
+      <stop offset="100%" stop-color="#100000"/>
+    </linearGradient>
+    <linearGradient id="vblood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5a0000"/><stop offset="50%" stop-color="#480000"/>
+      <stop offset="100%" stop-color="#300000"/>
+    </linearGradient>
+    <filter id="vblur"><feGaussianBlur stdDeviation="4"/></filter>
+  </defs>
+  <rect width="1440" height="900" fill="url(#vsky)"/>
+  <ellipse cx="720" cy="200" rx="500" ry="200" fill="rgba(120,0,0,.12)" filter="url(#vblur)"/>
+  <!-- thorned forest -->
+  <g stroke="#1a0000" fill="none" opacity=".9">
+    <line x1="60" y1="680" x2="60" y2="440" stroke-width="8"/>
+    <line x1="60" y1="470" x2="20" y2="410" stroke-width="4"/>
+    <line x1="60" y1="500" x2="96" y2="445" stroke-width="4"/>
+    <line x1="60" y1="525" x2="30" y2="478" stroke-width="3"/>
+    <line x1="40" y1="415" x2="25" y2="400" stroke-width="1.5"/>
+    <line x1="40" y1="415" x2="55" y2="405" stroke-width="1.5"/>
+    <line x1="96" y1="445" x2="110" y2="430" stroke-width="1.5"/>
+    <line x1="96" y1="445" x2="85" y2="432" stroke-width="1.5"/>
+    <line x1="150" y1="680" x2="150" y2="420" stroke-width="7"/>
+    <line x1="150" y1="455" x2="108" y2="395" stroke-width="3.5"/>
+    <line x1="150" y1="480" x2="190" y2="430" stroke-width="3.5"/>
+    <line x1="108" y1="395" x2="92" y2="378" stroke-width="1.5"/>
+    <line x1="108" y1="395" x2="122" y2="383" stroke-width="1.5"/>
+    <line x1="240" y1="680" x2="240" y2="450" stroke-width="6"/>
+    <line x1="240" y1="475" x2="205" y2="420" stroke-width="3"/>
+    <line x1="240" y1="500" x2="275" y2="448" stroke-width="3"/>
+    <line x1="240" y1="528" x2="218" y2="490" stroke-width="2.5"/>
+    <line x1="1200" y1="680" x2="1200" y2="435" stroke-width="8"/>
+    <line x1="1200" y1="465" x2="1162" y2="408" stroke-width="4"/>
+    <line x1="1200" y1="492" x2="1238" y2="440" stroke-width="4"/>
+    <line x1="1162" y1="408" x2="1148" y2="393" stroke-width="1.5"/>
+    <line x1="1162" y1="408" x2="1174" y2="396" stroke-width="1.5"/>
+    <line x1="1290" y1="680" x2="1290" y2="448" stroke-width="7"/>
+    <line x1="1290" y1="475" x2="1252" y2="418" stroke-width="3.5"/>
+    <line x1="1290" y1="500" x2="1328" y2="450" stroke-width="3.5"/>
+    <line x1="1380" y1="680" x2="1380" y2="455" stroke-width="6"/>
+    <line x1="1380" y1="480" x2="1345" y2="428" stroke-width="3"/>
+    <line x1="1380" y1="505" x2="1414" y2="455" stroke-width="3"/>
+  </g>
+  <!-- rain of fire -->
+  <g opacity=".82">
+    <line x1="200" y1="0" x2="170" y2="300" stroke="rgba(255,120,20,.7)" stroke-width="1.5" style="animation:frain 3.5s linear infinite"/>
+    <line x1="340" y1="0" x2="310" y2="300" stroke="rgba(255,100,15,.65)" stroke-width="1.2" style="animation:frain 4.2s linear .8s infinite"/>
+    <line x1="480" y1="0" x2="450" y2="300" stroke="rgba(255,140,25,.7)" stroke-width="1.8" style="animation:frain 3.8s linear 1.5s infinite"/>
+    <line x1="620" y1="0" x2="590" y2="300" stroke="rgba(255,110,18,.6)" stroke-width="1.3" style="animation:frain 4.5s linear .3s infinite"/>
+    <line x1="760" y1="0" x2="730" y2="300" stroke="rgba(255,130,22,.68)" stroke-width="1.6" style="animation:frain 3.6s linear 2.1s infinite"/>
+    <line x1="900" y1="0" x2="870" y2="300" stroke="rgba(255,115,16,.65)" stroke-width="1.4" style="animation:frain 4.1s linear 1.2s infinite"/>
+    <line x1="1040" y1="0" x2="1010" y2="300" stroke="rgba(255,125,20,.7)" stroke-width="1.7" style="animation:frain 3.9s linear .6s infinite"/>
+    <line x1="1180" y1="0" x2="1150" y2="300" stroke="rgba(255,105,14,.62)" stroke-width="1.2" style="animation:frain 4.3s linear 1.8s infinite"/>
+    <line x1="1320" y1="0" x2="1290" y2="300" stroke="rgba(255,135,23,.68)" stroke-width="1.5" style="animation:frain 3.7s linear 2.8s infinite"/>
+  </g>
+  <!-- blood river -->
+  <path d="M0 660 Q360 638 720 648 Q1080 638 1440 644 L1440 900 L0 900Z" fill="url(#vblood)"/>
+  <!-- flowing surface -->
+  <g style="animation:bloodFlow 6s linear infinite">
+    <path d="M-80 672 Q200 662 400 670 Q600 663 800 670 Q1000 662 1200 668 Q1400 661 1600 668" stroke="rgba(150,0,0,.4)" stroke-width="3" fill="none"/>
+    <path d="M-80 690 Q300 682 600 688 Q900 681 1200 686 Q1450 683 1600 686" stroke="rgba(120,0,0,.32)" stroke-width="2" fill="none"/>
+  </g>
+  <g style="animation:bloodFlow 9s linear -2s infinite">
+    <path d="M-80 706 Q260 698 520 705 Q780 696 1040 704 Q1300 695 1600 702" stroke="rgba(105,0,0,.28)" stroke-width="2" fill="none"/>
+  </g>
+  <!-- figures in blood -->
+  <g fill="rgba(80,0,0,.9)" opacity=".8">
+    <ellipse cx="350" cy="688" rx="22" ry="7"/><circle cx="350" cy="680" r="7"/>
+    <ellipse cx="750" cy="685" rx="20" ry="7"/><circle cx="750" cy="677" r="7"/>
+    <ellipse cx="1100" cy="690" rx="22" ry="7"/><circle cx="1100" cy="682" r="7"/>
+  </g>
+</svg>
+</div>
+
+<!-- ═════════════════════════════════════════════
+     CIRCLE VIII — FRAUD (MALEBOLGE)
+═════════════════════════════════════════════ -->
+<div id="sc7" class="screen">
+<svg class="bg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="msky" cx="50%" cy="50%" r="60%">
+      <stop offset="0%" stop-color="#1e0800"/><stop offset="60%" stop-color="#0e0300"/>
+      <stop offset="100%" stop-color="#000"/>
+    </radialGradient>
+    <filter id="mblur"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+  <rect width="1440" height="900" fill="url(#msky)"/>
+  <ellipse cx="720" cy="620" rx="640" ry="260" fill="rgba(180,70,10,.15)" filter="url(#mblur)"/>
+  <!-- concentric stone rings -->
+  <g fill="none" stroke="#2a1005" stroke-width="22" opacity=".9">
+    <path d="M60 900 Q720 640 1380 900"/>
+    <path d="M150 900 Q720 680 1290 900"/>
+    <path d="M250 900 Q720 715 1190 900"/>
+    <path d="M370 900 Q720 748 1070 900"/>
+    <path d="M500 900 Q720 778 940 900"/>
+  </g>
+  <!-- pit fires -->
+  <g opacity=".85">
+    <path d="M120 900 Q300 830 480 900" fill="#8a2800" style="animation:fflk 2.2s ease-in-out infinite"/>
+    <path d="M140 900 Q320 820 500 900" fill="#c04000" opacity=".8" style="animation:fflk 1.9s ease-in-out .4s infinite"/>
+    <path d="M240 900 Q420 848 600 900" fill="#8a2800" style="animation:fflk 2.5s ease-in-out .6s infinite"/>
+    <path d="M260 900 Q440 838 620 900" fill="#c04000" opacity=".75" style="animation:fflk 2s ease-in-out .9s infinite"/>
+    <path d="M850 900 Q1000 845 1150 900" fill="#8a2800" style="animation:fflk 2.3s ease-in-out .3s infinite"/>
+    <path d="M870 900 Q1020 835 1170 900" fill="#c04000" opacity=".78" style="animation:fflk 1.8s ease-in-out .7s infinite"/>
+    <path d="M960 900 Q1100 852 1240 900" fill="#8a2800" style="animation:fflk 2.1s ease-in-out 1.2s infinite"/>
+  </g>
+  <ellipse cx="720" cy="870" rx="200" ry="80" fill="rgba(255,120,20,.45)" filter="url(#mblur)" style="animation:gpulse 3s ease-in-out infinite"/>
+  <!-- bridges -->
+  <g fill="none" stroke="#1a0800" stroke-width="12" opacity=".8">
+    <path d="M520 780 Q620 740 720 770 Q820 740 920 780"/>
+    <path d="M560 820 Q650 790 720 808 Q790 790 880 820"/>
+  </g>
+  <!-- horned demons -->
+  <g transform="translate(260,720)" style="animation:djab 3s ease-in-out infinite">
+    <ellipse cx="30" cy="60" rx="18" ry="35" fill="#2a0a00"/>
+    <circle cx="30" cy="22" r="16" fill="#2a0a00"/>
+    <path d="M18 10 Q10 -15 14 -28" stroke="#1a0600" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M42 10 Q50 -15 46 -28" stroke="#1a0600" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <circle cx="22" cy="20" r="4" fill="#cc3300"/>
+    <circle cx="38" cy="20" r="4" fill="#cc3300"/>
+    <line x1="55" y1="-10" x2="62" y2="95" stroke="#3a1808" stroke-width="4" stroke-linecap="round"/>
+    <line x1="52" y1="-10" x2="55" y2="-28" stroke="#3a1808" stroke-width="3"/>
+    <line x1="58" y1="-10" x2="61" y2="-28" stroke="#3a1808" stroke-width="3"/>
+    <line x1="64" y1="-10" x2="67" y2="-28" stroke="#3a1808" stroke-width="3"/>
+  </g>
+  <g transform="translate(1050,730)" style="animation:djab 3.5s ease-in-out 1s infinite">
+    <ellipse cx="30" cy="60" rx="18" ry="35" fill="#250900"/>
+    <circle cx="30" cy="22" r="16" fill="#250900"/>
+    <path d="M18 10 Q8 -12 12 -26" stroke="#180500" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M42 10 Q52 -12 48 -26" stroke="#180500" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <circle cx="22" cy="20" r="4" fill="#dd2200"/>
+    <circle cx="38" cy="20" r="4" fill="#dd2200"/>
+    <line x1="5" y1="-10" x2="-2" y2="95" stroke="#3a1808" stroke-width="4" stroke-linecap="round"/>
+    <line x1="8" y1="-10" x2="5" y2="-28" stroke="#3a1808" stroke-width="3"/>
+    <line x1="2" y1="-10" x2="-1" y2="-28" stroke="#3a1808" stroke-width="3"/>
+    <line x1="-4" y1="-10" x2="-7" y2="-28" stroke="#3a1808" stroke-width="3"/>
+  </g>
+  <g transform="translate(650,750)" style="animation:djab 2.8s ease-in-out .5s infinite">
+    <ellipse cx="30" cy="55" rx="16" ry="30" fill="#2a0a00"/>
+    <circle cx="30" cy="20" r="14" fill="#2a0a00"/>
+    <path d="M20 8 Q11 -10 15 -22" stroke="#1a0600" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M40 8 Q49 -10 45 -22" stroke="#1a0600" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle cx="22" cy="18" r="3.5" fill="#bb2800"/>
+    <circle cx="38" cy="18" r="3.5" fill="#bb2800"/>
+  </g>
+  <g>
+    <circle cx="400" cy="800" r="3" fill="rgba(255,140,30,.7)" style="animation:embr 3.5s ease-out infinite"/>
+    <circle cx="600" cy="820" r="2.5" fill="rgba(255,120,20,.7)" style="animation:embr 4.2s ease-out 1s infinite"/>
+    <circle cx="800" cy="810" r="3" fill="rgba(255,150,35,.7)" style="animation:embr 3.8s ease-out .5s infinite"/>
+    <circle cx="1000" cy="825" r="2.5" fill="rgba(255,130,25,.7)" style="animation:embr 4.5s ease-out 1.8s infinite"/>
+  </g>
+</svg>
+</div>
+
+<!-- ═════════════════════════════════════════════
+     CIRCLE IX — TREACHERY
+═════════════════════════════════════════════ -->
+<div id="sc8" class="screen">
+<svg class="bg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="isky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#060e1c"/><stop offset="50%" stop-color="#040910"/>
+      <stop offset="100%" stop-color="#020508"/>
+    </linearGradient>
+    <linearGradient id="ice" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8ab0d0"/><stop offset="40%" stop-color="#6890b8"/>
+      <stop offset="100%" stop-color="#3a6080"/>
+    </linearGradient>
+    <filter id="iblur"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="iblur2"><feGaussianBlur stdDeviation="4"/></filter>
+  </defs>
+  <rect width="1440" height="900" fill="url(#isky)"/>
+  <!-- crack of light at top — exit point -->
+  <g style="animation:crackGlow 4s ease-in-out infinite">
+    <ellipse cx="720" cy="40" rx="180" ry="22" fill="rgba(180,200,240,.12)" filter="url(#iblur)"/>
+    <path d="M555 50 L580 38 L610 48 L640 32 L675 45 L710 28 L745 42 L780 25 L815 40 L848 30 L880 50 L905 38 L935 52" stroke="rgba(220,235,255,.78)" stroke-width="2" fill="none"/>
+    <path d="M580 52 L610 50 L640 38 L675 48 L710 34 L745 46 L780 32 L815 44 L848 36" stroke="rgba(200,225,255,.5)" stroke-width="1.2" fill="none"/>
+  </g>
+  <!-- stars visible through crack -->
+  <g fill="rgba(220,235,255,.95)">
+    <circle cx="600" cy="30" r="1.2" style="animation:starTwk 3s ease-in-out infinite"/>
+    <circle cx="650" cy="22" r="1.5" style="animation:starTwk 4s ease-in-out .8s infinite"/>
+    <circle cx="700" cy="28" r="1.8" style="animation:starTwk 3.5s ease-in-out .3s infinite"/>
+    <circle cx="745" cy="20" r="1.2" style="animation:starTwk 4.5s ease-in-out 1.5s infinite"/>
+    <circle cx="780" cy="32" r="1.5" style="animation:starTwk 3.2s ease-in-out 2s infinite"/>
+    <circle cx="830" cy="22" r="1.3" style="animation:starTwk 4s ease-in-out .6s infinite"/>
+    <circle cx="870" cy="34" r="1.6" style="animation:starTwk 3.8s ease-in-out 1.2s infinite"/>
+  </g>
+  <ellipse cx="720" cy="50" rx="220" ry="50" fill="rgba(150,200,255,.06)" filter="url(#iblur)"/>
+  <!-- distant atmosphere -->
+  <ellipse cx="720" cy="600" rx="680" ry="250" fill="rgba(80,130,180,.1)" filter="url(#iblur)"/>
+  <!-- ice field -->
+  <path d="M0 600 Q720 570 1440 590 L1440 900 L0 900Z" fill="url(#ice)"/>
+  <!-- crystalline texture -->
+  <g stroke="rgba(220,240,255,.18)" stroke-width="1" fill="none">
+    <path d="M0 640 Q480 622 720 632 Q960 622 1440 638"/>
+    <path d="M0 670 Q400 658 720 664 Q1040 658 1440 668"/>
+    <path d="M0 700 Q360 690 720 695 Q1080 690 1440 697"/>
+    <path d="M100 730 Q460 720 720 726 Q980 720 1340 728"/>
+  </g>
+  <!-- ice cracks -->
+  <g stroke="rgba(60,100,140,.55)" stroke-width="1.5" fill="none">
+    <path d="M200 650 L240 680 L210 710 L250 740"/>
+    <path d="M500 635 L480 665 L510 695 L490 720"/>
+    <path d="M850 640 L890 672 L865 700"/>
+    <path d="M1100 648 L1140 678 L1115 705 L1145 728"/>
+    <path d="M320 680 L355 700 L338 725"/>
+    <path d="M720 630 L758 660 L735 688 L762 712"/>
+  </g>
+  <!-- crystal facets -->
+  <g fill="rgba(200,225,250,.08)" stroke="rgba(180,210,240,.18)" stroke-width=".5">
+    <polygon points="180,720 220,705 240,735 200,750"/>
+    <polygon points="450,700 490,690 510,720 470,735"/>
+    <polygon points="780,710 820,695 845,725 800,742"/>
+    <polygon points="1080,705 1120,690 1145,720 1100,738"/>
+    <polygon points="350,740 380,728 400,755 365,768"/>
+  </g>
+  <!-- frozen souls -->
+  <g opacity=".4" fill="rgba(30,55,80,.85)">
+    <ellipse cx="250" cy="690" rx="25" ry="10" transform="rotate(-15,250,690)"/>
+    <ellipse cx="260" cy="682" rx="8" ry="8"/>
+    <ellipse cx="550" cy="678" rx="28" ry="10" transform="rotate(10,550,678)"/>
+    <ellipse cx="558" cy="670" rx="8" ry="8"/>
+    <ellipse cx="920" cy="685" rx="26" ry="10" transform="rotate(-8,920,685)"/>
+    <ellipse cx="928" cy="677" rx="8" ry="8"/>
+    <ellipse cx="1200" cy="680" rx="24" ry="9" transform="rotate(12,1200,680)"/>
+    <ellipse cx="1208" cy="672" rx="7" ry="7"/>
+    <ellipse cx="380" cy="716" rx="24" ry="9" transform="rotate(-6,380,716)"/>
+    <ellipse cx="390" cy="708" rx="7" ry="7"/>
+    <ellipse cx="1050" cy="720" rx="22" ry="8" transform="rotate(8,1050,720)"/>
+    <ellipse cx="1058" cy="712" rx="7" ry="7"/>
+  </g>
+  <!-- wind from Satan's wings -->
+  <g stroke="rgba(180,220,255,.1)" stroke-width="2" fill="none" style="animation:wlines 3.5s ease-in-out infinite">
+    <path d="M0 550 Q360 530 720 545 Q1080 530 1440 540"/>
+    <path d="M0 580 Q300 565 720 575 Q1140 563 1440 572"/>
+    <path d="M50 620 Q380 608 720 616 Q1060 606 1390 614"/>
+  </g>
+  <!-- SATAN — massive, three-faced, beating wings -->
+  <g transform="translate(560,100)">
+    <!-- body -->
+    <ellipse cx="160" cy="460" rx="130" ry="200" fill="#0d0520" stroke="#180830" stroke-width="2"/>
+    <path d="M50 350 Q160 310 270 350 Q290 400 280 500 Q260 560 160 580 Q60 560 40 500 Q30 400 50 350Z" fill="#100628"/>
+    <!-- LEFT WING -->
+    <g style="transform-origin:120px 300px;animation:swig 4s ease-in-out infinite">
+      <path d="M120 300 Q-80 250 -160 180 Q-140 300 -100 380 Q-60 440 60 420 Q80 380 120 340Z" fill="#0c0418" stroke="#180830" stroke-width="1.5"/>
+      <path d="M120 300 Q-60 280 -140 240" stroke="#180830" stroke-width="1" fill="none"/>
+      <path d="M120 310 Q-50 310 -120 290" stroke="#180830" stroke-width="1" fill="none"/>
+      <path d="M115 330 Q-30 340 -90 340" stroke="#180830" stroke-width="1" fill="none"/>
+    </g>
+    <!-- RIGHT WING -->
+    <g style="transform-origin:200px 300px;animation:swig 4s ease-in-out .5s infinite">
+      <path d="M200 300 Q400 250 480 180 Q460 300 420 380 Q380 440 260 420 Q240 380 200 340Z" fill="#0c0418" stroke="#180830" stroke-width="1.5"/>
+      <path d="M200 300 Q380 280 460 240" stroke="#180830" stroke-width="1" fill="none"/>
+      <path d="M200 310 Q370 310 440 290" stroke="#180830" stroke-width="1" fill="none"/>
+      <path d="M205 330 Q350 340 410 340" stroke="#180830" stroke-width="1" fill="none"/>
+    </g>
+    <!-- center head — red -->
+    <g transform="translate(110,70)">
+      <ellipse cx="50" cy="50" rx="52" ry="46" fill="#3a0808" stroke="#500a0a" stroke-width="2"/>
+      <path d="M20 18 Q10 -10 18 -25" stroke="#2a0505" stroke-width="8" fill="none" stroke-linecap="round"/>
+      <path d="M80 18 Q90 -10 82 -25" stroke="#2a0505" stroke-width="8" fill="none" stroke-linecap="round"/>
+      <path d="M50 12 Q50 -15 50 -30" stroke="#2a0505" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <ellipse cx="34" cy="42" rx="9" ry="10" fill="#000"/>
+      <ellipse cx="66" cy="42" rx="9" ry="10" fill="#000"/>
+      <ellipse cx="34" cy="41" rx="5" ry="6" fill="#ff2000" style="animation:gpulse 2s ease-in-out infinite"/>
+      <ellipse cx="66" cy="41" rx="5" ry="6" fill="#ff2000" style="animation:gpulse 2s ease-in-out .5s infinite"/>
+      <path d="M26 68 Q50 80 74 68" stroke="#5a0808" stroke-width="4" fill="none"/>
+      <g fill="#d0c8b8">
+        <polygon points="32,70 36,84 40,70"/>
+        <polygon points="44,72 48,86 52,72"/>
+        <polygon points="58,72 62,86 66,72"/>
+      </g>
+      <ellipse cx="50" cy="82" rx="15" ry="8" fill="rgba(180,140,90,.6)"/>
+      <circle cx="50" cy="76" r="6" fill="rgba(180,140,90,.6)"/>
+    </g>
+    <!-- left head — black -->
+    <g transform="translate(-10,110)">
+      <ellipse cx="50" cy="50" rx="44" ry="38" fill="#18181a" stroke="#282830" stroke-width="1.5"/>
+      <path d="M22 20 Q12 -5 16 -18" stroke="#101012" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M78 20 Q88 -5 84 -18" stroke="#101012" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <ellipse cx="32" cy="42" rx="7" ry="8" fill="#000"/>
+      <ellipse cx="68" cy="42" rx="7" ry="8" fill="#000"/>
+      <ellipse cx="32" cy="41" rx="4" ry="5" fill="#8888ff" style="animation:gpulse 3s ease-in-out .3s infinite"/>
+      <ellipse cx="68" cy="41" rx="4" ry="5" fill="#8888ff" style="animation:gpulse 3s ease-in-out .8s infinite"/>
+      <path d="M28 62 Q50 72 72 62" stroke="#282830" stroke-width="3" fill="none"/>
+      <ellipse cx="50" cy="72" rx="12" ry="6" fill="rgba(150,120,80,.6)"/>
+    </g>
+    <!-- right head — pale yellow -->
+    <g transform="translate(230,110)">
+      <ellipse cx="50" cy="50" rx="44" ry="38" fill="#3a3010" stroke="#4a3a18" stroke-width="1.5"/>
+      <path d="M22 20 Q12 -5 16 -18" stroke="#2a2208" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M78 20 Q88 -5 84 -18" stroke="#2a2208" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <ellipse cx="32" cy="42" rx="7" ry="8" fill="#000"/>
+      <ellipse cx="68" cy="42" rx="7" ry="8" fill="#000"/>
+      <ellipse cx="32" cy="41" rx="4" ry="5" fill="#ffcc00" style="animation:gpulse 2.5s ease-in-out .6s infinite"/>
+      <ellipse cx="68" cy="41" rx="4" ry="5" fill="#ffcc00" style="animation:gpulse 2.5s ease-in-out 1.1s infinite"/>
+      <path d="M28 62 Q50 72 72 62" stroke="#3a2e10" stroke-width="3" fill="none"/>
+      <ellipse cx="50" cy="72" rx="12" ry="6" fill="rgba(160,130,85,.6)"/>
+    </g>
+    <path d="M50 580 Q160 620 270 580 L280 650 Q160 700 40 650Z" fill="#0d0520"/>
+    <rect x="90" y="640" width="60" height="120" rx="20" fill="#0a0418" opacity=".6"/>
+    <rect x="170" y="640" width="60" height="120" rx="20" fill="#0a0418" opacity=".6"/>
+  </g>
+  <!-- ice shimmer -->
+  <g style="animation:ish 4s ease-in-out infinite">
+    <ellipse cx="280" cy="720" rx="40" ry="8" fill="rgba(200,230,255,.18)"/>
+    <ellipse cx="700" cy="710" rx="55" ry="10" fill="rgba(200,230,255,.14)"/>
+    <ellipse cx="1100" cy="718" rx="45" ry="9" fill="rgba(200,230,255,.16)"/>
+  </g>
+</svg>
+</div>
+
+<!-- ═════════════════════════════════════════════
+     EXIT SCREEN
+═════════════════════════════════════════════ -->
+<div id="se" class="screen">
+  <svg class="bg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="exitg" cx="50%" cy="15%" r="80%">
+        <stop offset="0%" stop-color="#0e2040"/>
+        <stop offset="55%" stop-color="#050d1c"/>
+        <stop offset="100%" stop-color="#010408"/>
+      </radialGradient>
+      <filter id="exblur"><feGaussianBlur stdDeviation="6"/></filter>
+    </defs>
+    <rect width="1440" height="900" fill="url(#exitg)"/>
+    <!-- abundant stars -->
+    <g fill="rgba(230,240,255,.92)">
+      <circle cx="120" cy="80" r="1.5" style="animation:starTwk 4s ease-in-out infinite"/>
+      <circle cx="280" cy="45" r="1" style="animation:starTwk 5s ease-in-out .8s infinite"/>
+      <circle cx="450" cy="110" r="2" style="animation:starTwk 3.5s ease-in-out .3s infinite"/>
+      <circle cx="620" cy="60" r="1.5" style="animation:starTwk 6s ease-in-out 1.5s infinite"/>
+      <circle cx="780" cy="38" r="1.2" style="animation:starTwk 4.5s ease-in-out 2s infinite"/>
+      <circle cx="950" cy="92" r="1.8" style="animation:starTwk 3.8s ease-in-out .6s infinite"/>
+      <circle cx="1100" cy="50" r="1.2" style="animation:starTwk 5.5s ease-in-out 1.2s infinite"/>
+      <circle cx="1280" cy="75" r="1.5" style="animation:starTwk 4.2s ease-in-out .4s infinite"/>
+      <circle cx="180" cy="160" r="1.2" style="animation:starTwk 5s ease-in-out 1s infinite"/>
+      <circle cx="370" cy="200" r="1.5" style="animation:starTwk 3.6s ease-in-out 2.5s infinite"/>
+      <circle cx="560" cy="145" r="1" style="animation:starTwk 6s ease-in-out .2s infinite"/>
+      <circle cx="840" cy="180" r="1.8" style="animation:starTwk 4s ease-in-out 3s infinite"/>
+      <circle cx="1020" cy="135" r="1.2" style="animation:starTwk 5.2s ease-in-out 1.8s infinite"/>
+      <circle cx="1210" cy="190" r="1.5" style="animation:starTwk 3.9s ease-in-out .9s infinite"/>
+      <circle cx="1380" cy="140" r="1" style="animation:starTwk 4.7s ease-in-out 2.2s infinite"/>
+      <circle cx="70" cy="250" r="1.5" style="animation:starTwk 5.8s ease-in-out 1.4s infinite"/>
+      <circle cx="300" cy="310" r="1.2" style="animation:starTwk 4.1s ease-in-out .7s infinite"/>
+      <circle cx="700" cy="240" r="1.8" style="animation:starTwk 3.7s ease-in-out 3.5s infinite"/>
+      <circle cx="1050" cy="280" r="1.2" style="animation:starTwk 5.5s ease-in-out .5s infinite"/>
+      <circle cx="1350" cy="260" r="1.5" style="animation:starTwk 4.3s ease-in-out 2.8s infinite"/>
+      <circle cx="220" cy="380" r="1" style="animation:starTwk 5s ease-in-out 1.6s infinite"/>
+      <circle cx="900" cy="350" r="1.4" style="animation:starTwk 4.4s ease-in-out 2.3s infinite"/>
+      <circle cx="1180" cy="380" r="1.1" style="animation:starTwk 3.9s ease-in-out 1.1s infinite"/>
+    </g>
+    <!-- ground silhouette -->
+    <path d="M0 900 L0 760 Q360 740 720 750 Q1080 742 1440 752 L1440 900Z" fill="#02060e"/>
+    <!-- distant Purgatory hint -->
+    <path d="M520 760 Q650 580 720 510 Q790 580 920 760Z" fill="#040a14" opacity=".7"/>
+    <ellipse cx="720" cy="520" rx="80" ry="50" fill="rgba(120,160,220,.06)" filter="url(#exblur)"/>
+    <!-- small Dante figure looking up — built into the scene -->
+    <g transform="translate(700,720)">
+      <!-- body -->
+      <path d="M16 50 Q10 65 9 92 Q18 95 26 95 Q34 95 43 92 Q42 65 36 50Z" fill="#8B1010" stroke="#5a0808" stroke-width="1"/>
+      <!-- head tilted up -->
+      <ellipse cx="26" cy="32" rx="10" ry="12" fill="#c8a878" stroke="#8a5e35" stroke-width="1"/>
+      <!-- hood -->
+      <path d="M15 30 Q15 18 26 16 Q37 18 37 30 Q35 22 26 19 Q17 22 15 30Z" fill="#8B1010"/>
+      <!-- sleeves -->
+      <path d="M12 56 Q6 70 5 82" stroke="#7a0808" stroke-width="3" fill="none"/>
+      <path d="M40 56 Q46 70 47 82" stroke="#7a0808" stroke-width="3" fill="none"/>
+      <!-- eyes (looking up) -->
+      <ellipse cx="22" cy="28" rx="1.5" ry="1.1" fill="#3a2510"/>
+      <ellipse cx="30" cy="28" rx="1.5" ry="1.1" fill="#3a2510"/>
+      <!-- feet -->
+      <ellipse cx="20" cy="96" rx="6" ry="3" fill="#5a0808"/>
+      <ellipse cx="32" cy="97" rx="6" ry="3" fill="#5a0808"/>
+    </g>
+  </svg>
+  <div class="exc">
+    <div class="ext">From there we came outside and saw the stars</div>
+    <div class="exq">— Canto XXXIV. 139</div>
+    <div class="exp">
+      Dante has descended through all nine circles<br>
+      and emerged again into the world of light.
+    </div>
+    <button class="exr" onclick="restart()">Begin Again</button>
+  </div>
+</div>
+
+<!-- ═════════════════════════════════════════════
+     VIRGIL — persistent companion
+═════════════════════════════════════════════ -->
+<svg id="virgil" viewBox="0 0 80 160" xmlns="http://www.w3.org/2000/svg" data-arm="beckon">
+  <!-- toga body -->
+  <path d="M28 60 Q20 80 18 118 Q26 122 40 122 Q54 122 62 118 Q60 80 52 60Z" fill="#e8dec0" stroke="#8a7440" stroke-width="1.5"/>
+  <!-- toga folds -->
+  <path d="M34 67 Q32 90 31 116" stroke="#8a7440" stroke-width=".8" fill="none" opacity=".5"/>
+  <path d="M46 67 Q48 90 49 116" stroke="#8a7440" stroke-width=".8" fill="none" opacity=".5"/>
+  <!-- belt sash -->
+  <path d="M22 84 Q40 87 58 84" stroke="#8a7440" stroke-width="1.5" fill="none"/>
+  <!-- mantle over shoulder -->
+  <path d="M28 60 Q24 66 26 78 Q30 70 32 62Z" fill="#d4c8a0" stroke="#8a7440" stroke-width=".8"/>
+  <!-- head -->
+  <ellipse cx="40" cy="32" rx="15" ry="17" fill="#c8a878" stroke="#8a5e35" stroke-width="1.5"/>
+  <!-- hair -->
+  <path d="M25 26 Q26 14 40 11 Q54 14 55 26 Q53 18 40 15 Q27 18 25 26Z" fill="#5a4020"/>
+  <!-- laurel wreath -->
+  <path d="M26 22 L28 17 L32 19 L36 15 L40 13 L44 15 L48 19 L52 17 L54 22" stroke="#5a8030" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <ellipse cx="29" cy="19" rx="2" ry="1.5" fill="#5a8030" opacity=".7"/>
+  <ellipse cx="51" cy="19" rx="2" ry="1.5" fill="#5a8030" opacity=".7"/>
+  <ellipse cx="35" cy="16" rx="1.8" ry="1.3" fill="#5a8030" opacity=".7"/>
+  <ellipse cx="45" cy="16" rx="1.8" ry="1.3" fill="#5a8030" opacity=".7"/>
+  <!-- beard -->
+  <path d="M30 40 Q36 48 40 49 Q44 48 50 40" fill="#5a4020" opacity=".55"/>
+  <!-- mouth -->
+  <path d="M34 40 Q40 43 46 40" stroke="#7a4530" stroke-width="1.2" fill="none"/>
+  <!-- eyes -->
+  <ellipse cx="33" cy="30" rx="2.5" ry="2.5" fill="#2a1808"/>
+  <ellipse cx="47" cy="30" rx="2.5" ry="2.5" fill="#2a1808"/>
+  <!-- right arm with staff (always) -->
+  <path d="M54 70 Q63 80 65 92" stroke="#c8b890" stroke-width="6" stroke-linecap="round" fill="none"/>
+  <circle cx="65" cy="94" r="5.5" fill="#c8a878"/>
+  <line x1="66" y1="52" x2="73" y2="152" stroke="#5a3a18" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="66" cy="50" r="4.5" fill="#5a3a18"/>
+  <!-- feet -->
+  <ellipse cx="33" cy="124" rx="9" ry="5" fill="#7a5e30"/>
+  <ellipse cx="49" cy="125" rx="9" ry="5" fill="#7a5e30"/>
+  <!-- LEFT ARM VARIANTS -->
+  <g class="va va-beckon">
+    <path d="M26 70 Q12 82 7 90" stroke="#c8b890" stroke-width="6" stroke-linecap="round" fill="none"/>
+    <circle cx="6" cy="92" r="5.5" fill="#c8a878"/>
+  </g>
+  <g class="va va-down">
+    <path d="M26 70 Q23 88 22 102" stroke="#c8b890" stroke-width="6" stroke-linecap="round" fill="none"/>
+    <circle cx="22" cy="104" r="5.5" fill="#c8a878"/>
+  </g>
+  <g class="va va-warn">
+    <path d="M26 70 Q18 55 14 42" stroke="#c8b890" stroke-width="6" stroke-linecap="round" fill="none"/>
+    <ellipse cx="13" cy="38" rx="6.5" ry="8" fill="#c8a878" stroke="#8a5e35" stroke-width="1"/>
+    <line x1="8" y1="32" x2="6" y2="25" stroke="#c8a878" stroke-width="2" stroke-linecap="round"/>
+    <line x1="13" y1="30" x2="13" y2="22" stroke="#c8a878" stroke-width="2" stroke-linecap="round"/>
+    <line x1="18" y1="32" x2="20" y2="25" stroke="#c8a878" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <g class="va va-solemn">
+    <path d="M26 70 Q20 88 18 104" stroke="#c8b890" stroke-width="6" stroke-linecap="round" fill="none"/>
+    <ellipse cx="17" cy="108" rx="3.5" ry="6" fill="#c8a878" stroke="#8a5e35" stroke-width="1"/>
+  </g>
+</svg>
+
+<!-- ═════════════════════════════════════════════
+     DANTE FAINT — Circle 2 only
+═════════════════════════════════════════════ -->
+<svg id="dante-faint" viewBox="0 0 90 160" xmlns="http://www.w3.org/2000/svg">
+  <!-- red robe body -->
+  <path d="M30 60 Q22 80 20 122 Q30 126 45 126 Q60 126 70 122 Q68 80 60 60Z" fill="#8B1010" stroke="#5a0808" stroke-width="1.5"/>
+  <!-- robe folds -->
+  <path d="M37 67 Q34 92 33 118" stroke="#5a0808" stroke-width=".9" fill="none" opacity=".6"/>
+  <path d="M53 67 Q56 92 57 118" stroke="#5a0808" stroke-width=".9" fill="none" opacity=".6"/>
+  <!-- sleeves -->
+  <path d="M22 64 Q12 82 10 102 Q19 96 28 90 Q26 78 28 65Z" fill="#7a0808" stroke="#5a0606" stroke-width="1"/>
+  <path d="M68 64 Q78 82 80 102 Q71 96 62 90 Q64 78 62 65Z" fill="#7a0808" stroke="#5a0606" stroke-width="1"/>
+  <!-- belt -->
+  <path d="M24 88 Q45 92 66 88" stroke="#5a0808" stroke-width="2" fill="none"/>
+  <!-- head -->
+  <ellipse cx="45" cy="34" rx="14" ry="16" fill="#c8a878" stroke="#8a5e35" stroke-width="1.5"/>
+  <!-- red hood -->
+  <path d="M28 32 Q28 12 45 10 Q62 12 62 32 Q60 18 45 14 Q30 18 28 32Z" fill="#8B1010"/>
+  <path d="M28 32 Q22 38 24 50 L32 46 Q30 38 28 32Z" fill="#7a0808"/>
+  <path d="M62 32 Q68 38 66 50 L58 46 Q60 38 62 32Z" fill="#7a0808"/>
+  <!-- face -->
+  <ellipse cx="40" cy="30" rx="2.5" ry="2" fill="#3a2510"/>
+  <ellipse cx="50" cy="30" rx="2.5" ry="2" fill="#3a2510"/>
+  <path d="M41 38 Q45 40 49 38" stroke="#7a4530" stroke-width="1.2" fill="none"/>
+  <!-- feet -->
+  <ellipse cx="38" cy="128" rx="8" ry="4" fill="#5a0808"/>
+  <ellipse cx="52" cy="129" rx="8" ry="4" fill="#5a0808"/>
+</svg>
+
+<!-- ═════════════════════════════════════════════
+     DANTE LOOKING UP — Circle 9 only
+═════════════════════════════════════════════ -->
+<svg id="dante-lookup" viewBox="0 0 60 110" xmlns="http://www.w3.org/2000/svg">
+  <!-- body -->
+  <path d="M18 50 Q12 65 11 92 Q22 95 30 95 Q38 95 49 92 Q48 65 42 50Z" fill="#8B1010" stroke="#5a0808" stroke-width="1"/>
+  <!-- sleeves -->
+  <path d="M14 56 Q8 70 7 82" stroke="#7a0808" stroke-width="3" fill="none"/>
+  <path d="M46 56 Q52 70 53 82" stroke="#7a0808" stroke-width="3" fill="none"/>
+  <!-- head tilted up -->
+  <ellipse cx="30" cy="32" rx="10" ry="12" fill="#c8a878" stroke="#8a5e35" stroke-width="1"/>
+  <!-- red hood -->
+  <path d="M19 30 Q19 18 30 16 Q41 18 41 30 Q40 22 30 19 Q20 22 19 30Z" fill="#8B1010"/>
+  <!-- eyes (looking up — high on face) -->
+  <ellipse cx="26" cy="28" rx="1.5" ry="1.1" fill="#3a2510"/>
+  <ellipse cx="34" cy="28" rx="1.5" ry="1.1" fill="#3a2510"/>
+  <!-- feet -->
+  <ellipse cx="24" cy="96" rx="6" ry="3" fill="#5a0808"/>
+  <ellipse cx="36" cy="97" rx="6" ry="3" fill="#5a0808"/>
+</svg>
+
+<!-- ═════════════════════════════════════════════
+     CIRCLE LABEL
+═════════════════════════════════════════════ -->
+<div id="clabel">
+  <div class="cn" id="clabel-num"></div>
+  <div class="ct" id="clabel-name"></div>
+</div>
+
+<!-- ═════════════════════════════════════════════
+     QUOTE OVERLAY
+═════════════════════════════════════════════ -->
+<div id="qoverlay">
+  <div class="qbox">
+    <div class="qtext" id="qtext"></div>
+    <div class="qsrc" id="qsrc"></div>
+  </div>
+</div>
+
+<!-- TRANSITION -->
+<div id="overlay"></div>
+
+</div><!-- /app -->
+
+<script>
+const CIRCLES = [
+  { num:'First',   name:'Limbo',     anim:'v-walk',   arm:'beckon' },
+  { num:'Second',  name:'Lust',      anim:'v-still',  arm:'down'   },
+  { num:'Third',   name:'Gluttony',  anim:'v-walk',   arm:'beckon' },
+  { num:'Fourth',  name:'Greed',     anim:'v-walk',   arm:'beckon' },
+  { num:'Fifth',   name:'Wrath',     anim:'v-nod',    arm:'beckon' },
+  { num:'Sixth',   name:'Heresy',    anim:'v-fast',   arm:'beckon' },
+  { num:'Seventh', name:'Violence',  anim:'v-fast',   arm:'beckon' },
+  { num:'Eighth',  name:'Fraud',     anim:'v-warn',   arm:'warn'   },
+  { num:'Ninth',   name:'Treachery', anim:'v-solemn', arm:'solemn' },
+];
+
+// Departure quotes — show BEFORE the descent leaving these states
+const DEP_QUOTES = {
+  0: { t:"Midway through the journey of our life / I found myself in a dark wood / for I had strayed from the straight pathway to this tangled ground.", s:"Canto I. 1–3" },
+  2: { t:"Love, which, when one is loved, does not allow that it be refused, seized me with joy in him, which, as you see, is with me even now.", s:"Canto V. 103–105" },
+  8: { t:"In me is demonstrated how the law of retribution takes its course.", s:"Canto XXVIII. 142" },
+  9: { t:"If not this, what could ever make you weep?", s:"Canto XXXIII. 42" },
+};
+
+// 0=title, 1-9=circles, 10=exit
+let current = 0;
+let busy = false;
+let labelTimer = null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(id);
+  if (el) el.classList.add('active');
+}
+
+function setVirgil(circleIdx) {
+  const v = document.getElementById('virgil');
+  if (circleIdx === null) {
+    v.className = '';
+    v.style.display = '';
+    return;
+  }
+  const c = CIRCLES[circleIdx];
+  v.className = 'show ' + c.anim;
+  v.dataset.arm = c.arm;
+}
+
+function setDanteFaint(active) {
+  const df = document.getElementById('dante-faint');
+  df.classList.remove('active');
+  // force reflow so the animation can replay if needed
+  void df.offsetWidth;
+  df.style.display = 'none';
+  if (active) {
+    df.style.display = 'block';
+    void df.offsetWidth;
+    df.classList.add('active');
+  }
+}
+
+function setDanteLookup(active) {
+  const dl = document.getElementById('dante-lookup');
+  dl.classList.remove('active');
+  void dl.offsetWidth;
+  dl.style.display = 'none';
+  if (active) {
+    dl.style.display = 'block';
+    void dl.offsetWidth;
+    dl.classList.add('active');
+  }
+}
+
+async function showQuote(text, src) {
+  document.getElementById('qtext').textContent = text;
+  document.getElementById('qsrc').textContent = src;
+  const qo = document.getElementById('qoverlay');
+  qo.classList.add('show');
+  await sleep(4500);   // ~1s fade-in + 4s linger (overlap with fade)
+  qo.classList.remove('show');
+  await sleep(1000);   // wait for fade-out
+}
+
+function showCircleLabel(idx) {
+  if (labelTimer) clearTimeout(labelTimer);
+  const el = document.getElementById('clabel');
+  document.getElementById('clabel-num').textContent = 'Circle the ' + CIRCLES[idx].num;
+  document.getElementById('clabel-name').textContent = CIRCLES[idx].name;
+  el.classList.add('show');
+  labelTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+async function descend() {
+  if (busy) return;
+  busy = true;
+
+  // 1. Departure quote first, if any
+  const q = DEP_QUOTES[current];
+  if (q) await showQuote(q.t, q.s);
+
+  // 2. Pull screen down into darkness
+  const ol = document.getElementById('overlay');
+  ol.style.transition = 'none';
+  ol.style.opacity = '0';
+  void ol.offsetWidth;
+  ol.style.transition = 'opacity .7s ease-in';
+  ol.style.opacity = '1';
+  await sleep(750);
+
+  // Reset Dante figures before switching
+  setDanteFaint(false);
+  setDanteLookup(false);
+
+  // 3. Advance state and switch screen
+  current++;
+  if (current <= 9) {
+    const idx = current - 1;
+    showScreen('sc' + idx);
+    setVirgil(idx);
+    if (current === 2) setDanteFaint(true);    // Lust — Dante faints
+    if (current === 9) setDanteLookup(true);   // Treachery — Dante looks up
+  } else {
+    current = 10;
+    showScreen('se');
+    setVirgil(null);
+  }
+
+  await sleep(350);
+
+  // 4. Fade darkness away
+  ol.style.transition = 'opacity .8s ease-out';
+  ol.style.opacity = '0';
+  await sleep(900);
+
+  // 5. Show circle label on arrival
+  if (current >= 1 && current <= 9) {
+    showCircleLabel(current - 1);
+  }
+
+  busy = false;
+}
+
+function startJourney() {
+  if (current === 0 && !busy) descend();
+}
+
+function restart() {
+  current = 0;
+  busy = false;
+  setVirgil(null);
+  setDanteFaint(false);
+  setDanteLookup(false);
+  document.getElementById('clabel').classList.remove('show');
+  document.getElementById('qoverlay').classList.remove('show');
+  showScreen('st');
+}
+
+// Click anywhere or Space/ArrowDown to descend
+document.addEventListener('click', (e) => {
+  if (e.target.tagName === 'BUTTON') return;
+  if (current === 0 || current === 10) return;
+  descend();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.code === 'ArrowDown') {
+    e.preventDefault();
+    if (current === 0 || current === 10) return;
+    descend();
+  }
+});
+</script>
+</body>
+</html>
